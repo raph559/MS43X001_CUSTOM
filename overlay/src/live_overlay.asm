@@ -102,15 +102,15 @@ pops_defaults:
 ; 139 reserved.
 stab_defaults:
         DB      000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
-; 140 downshift blip: off, braking or tap, 30 km/h, 5,984 rpm, 1.5 s, 30.0 and 5.0 deg TPS, +20.25 deg.
+; 140 downshift blip: cruise ready (B22 build), braking or tap, 30 km/h, 5,984 rpm, 1.5 s, 30.0 and 5.0 deg TPS, +20.25 deg.
 blip_defaults:
-        DB      000h, 003h, 01Eh, 0BBh, 00Fh, 096h, 019h, 075h
+        DB      002h, 003h, 01Eh, 0BBh, 00Fh, 096h, 019h, 075h
 ; 141 its gears and tap: 5th-4th, 4th-3rd, 3rd-2nd on, 2nd-1st off; 9.8 deg PVS within 0.4 s; a 150 ms lead.
 gears_defaults:
         DB      001h, 001h, 001h, 000h, 015h, 028h, 00Fh, 000h
-; 142 its ratios, 0.5 rpm per km/h: 1st 113.0, 2nd 67.0, 3rd 44.5, 4th 33.5.
+; 142 its ratios for M54B22 (final drive 3.38), 0.5 rpm per km/h: 1st 121.0, 2nd 72.0, 3rd 47.5, 4th 36.0.
 ratio_defaults:
-        DB      0E2h, 086h, 059h, 043h, 000h, 000h, 000h, 000h
+        DB      0F2h, 090h, 05Fh, 048h, 000h, 000h, 000h, 000h
 
 data_end:
 
