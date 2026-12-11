@@ -14,7 +14,7 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 [![Firmware: MS43X001](https://img.shields.io/badge/firmware-MS43X001%20(M54B25)-555.svg)](#compatibility)
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on%20Ko--fi-343B45?logo=kofi&logoColor=FF5E5B)](https://ko-fi.com/raph559)
 
-[What it adds](#what-it-adds) · [How it works](#how-it-works) · [Build your bin](#build-your-bin) · [Compatibility](#compatibility) · [Repository](#whats-in-this-repository)
+[What it adds](#what-it-adds) · [How it works](#how-it-works) · [Build your bin](#build-your-bin) · [Compatibility](#compatibility) · [Repository](#whats-in-this-repository) · [Buy me a coffee](#buy-me-a-coffee)
 
 </div>
 
@@ -101,6 +101,14 @@ This project is one of three that work together:
 
 Reports from other cars are very welcome, and so is help supporting more MS43X001 variants; see
 [CONTRIBUTING.md](CONTRIBUTING.md). Never attach a bin to an issue: give its firmware and SHA-256.
+
+## Buy me a coffee
+
+If the live-tuning overlay saved you a few reflashes while working on your BMW,
+you can [buy me a coffee on Ko-fi](https://ko-fi.com/raph559). ☕
+
+I work on these tools in my spare time. Your support helps cover spare ECUs, cables and other test equipment.
+All three MS43 projects are free and open source.
 
 ## License
 
