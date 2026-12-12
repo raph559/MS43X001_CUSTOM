@@ -1,9 +1,9 @@
-"""Build the live-tuning overlay (V10.4) into a copy of your own MS43X001 bin.
+"""Build the live-tuning overlay into a copy of your own MS43X001 bin.
 
-    python -I build_overlay.py YOUR.bin [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
+    python -I build_overlay.py YOUR.bin [--version {10.4,10.5,11}] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
 
 Accepts a supported, unpatched 512 KiB MS43X001 image. Changes only the overlay
-block, checked hook sites and checksum words; all other calibration bytes must
+block, checked hook sites, checksum words and optional Fun defaults. Other calibration bytes must
 remain unchanged. Writes a separate file and never flashes the ECU.
 
 Build requirements and options: overlay/README.md.
@@ -27,7 +27,14 @@ SIZE = 0x80000
 BLOCK = (0x4B544, 0x4FFE6)          # MS43X001's free flash, up to the programming signature
 NEVER = [(0x00000, 0x08000), (0x4FFE6, 0x50000), (0x6FFF0, 0x70000), (0x7FFF0, 0x80000)]
 CALIBRATION = (0x70000, 0x80000)
-# Only these calibration checksum words may change. Recomputing all five checksums
+# V10.5 and V11 store five eight-byte settings groups in erased calibration space.
+SETTINGS = (0x71350, 40)
+VERSIONS = {
+    "10.4": (0x040A, 143, []),
+    "10.5": (0x050A, 143, ["-D", "CAL_DEFAULTS"]),
+    "11": (0x000B, 151, ["-D", "CAL_DEFAULTS,VE_MAPS"]),
+}
+# These checksum words can change on every build. Recomputing all five checksums
 # also fixes stale calibration CRCs that MS4X Flasher would repair when flashing.
 CALIBRATION_CHECKSUMS = [(0x72FFC, 4), (0x73FE0, 2)]
 # AS cannot infer the ECU's DPP setup for absolute accesses; reject every other warning.
@@ -70,14 +77,14 @@ def wsl_path(path):
     return "/mnt/%s%s" % (path[0].lower(), path[2:])
 
 
-def assemble(asl_dir, distro):
+def assemble(asl_dir, distro, defines):
     base = os.path.splitext(SOURCE)[0]
     asl = shutil.which("asl", path=asl_dir) if asl_dir else shutil.which("asl")
     if asl:
         p2hex = shutil.which("p2hex", path=os.path.dirname(asl))
         if not p2hex:
             fail("found %s but no p2hex next to it" % asl)
-        steps = [[asl, "-q", "-L", "-olist", base + ".lst", SOURCE],
+        steps = [[asl, *defines, "-q", "-L", "-olist", base + ".lst", SOURCE],
                  [p2hex, "-q", "-F", "Intel32", "-l", "32", base + ".p", base + ".hex"]]
         for step in steps:
             result = subprocess.run(step, cwd=os.path.dirname(SOURCE), capture_output=True, text=True)
@@ -85,8 +92,8 @@ def assemble(asl_dir, distro):
                 break
     else:
         tools = (asl_dir.rstrip("/") + "/") if asl_dir else ""
-        command = ("set -e; cd \"$(dirname '{a}')\"; {t}asl -q -L -olist '{b}.lst' '{a}'; "
-                   "{t}p2hex -q -F Intel32 -l 32 '{b}.p' '{b}.hex'").format(a=wsl_path(SOURCE), b=wsl_path(base), t=tools)
+        command = ("set -e; cd \"$(dirname '{a}')\"; {t}asl {defines} -q -L -olist '{b}.lst' '{a}'; "
+                   "{t}p2hex -q -F Intel32 -l 32 '{b}.p' '{b}.hex'").format(a=wsl_path(SOURCE), b=wsl_path(base), t=tools, defines=" ".join(defines))
         try:
             result = subprocess.run(["wsl.exe", "-d", distro, "--exec", "bash", "-lc", command],
                                     capture_output=True, text=True)
@@ -106,7 +113,8 @@ def assemble(asl_dir, distro):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("bin", help="your MS43X001 bin (only read)")
-    parser.add_argument("--out", help="the bin to write (default: next to yours, -live-overlay-v10_4.bin)")
+    parser.add_argument("--version", choices=VERSIONS, default="10.4", help="target overlay (default 10.4)")
+    parser.add_argument("--out", help="output bin (defaults to a versioned copy next to the input)")
     parser.add_argument("--asl-dir", help="the folder with asl and p2hex (native, or a WSL path)")
     parser.add_argument("--wsl", default="Ubuntu-24.04", help="the WSL distribution to run AS in, when it is not native")
     args = parser.parse_args()
@@ -117,21 +125,34 @@ def main():
     program = identity(source)
     if program not in SUPPORTED:
         fail("this bin's program is not one this overlay is built for (program identity %s).\n"
-             "It needs an unpatched MS43X001 program; the calibration may be anything." % program)
-    out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v10_4.bin"
-    if os.path.abspath(out) == os.path.abspath(args.bin):
+             "It needs an unpatched MS43X001 program." % program)
+    expected, count, defines = VERSIONS[args.version]
+    allowed = list(CALIBRATION_CHECKSUMS)
+    start, size = SETTINGS
+    if args.version != "10.4":
+        if source[start:start+size] != b"\xff" * size:
+            fail("Fun settings need erased bytes at 0x71350..0x71377")
+        allowed.append(SETTINGS)
+    if args.version == "11" and struct.unpack_from("<8H", source, 0x6CCE4) != tuple(range(0x2E20, 0x3E20, 512)):
+        fail("unexpected VE pointer vector")
+    out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + ".bin"
+    if os.path.exists(out) and os.path.samefile(out, args.bin):
         fail("--out must not be your bin")
     print("program: %s" % SUPPORTED[program])
 
-    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST))}
-    records = [(address & 0x7FFFF, bytes(data)) for address, data in read_ihex(assemble(args.asl_dir, args.wsl))]
+    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST))
+             if row.get("version", args.version) == args.version}
+    records = [(address & 0x7FFFF, bytes(data)) for address, data in read_ihex(assemble(args.asl_dir, args.wsl, defines))]
     image = bytearray(source)
     written = set()
+    defaults = set()
     for offset, data in records:
         end = offset + len(data)
         if any(offset < stop and end > start for start, stop in NEVER):
             fail("a record writes file 0x%05X-0x%05X: the boot block, a tag or the signature" % (offset, end - 1))
-        if BLOCK[0] <= offset and end <= BLOCK[1]:
+        if args.version != "10.4" and start <= offset and end <= start + size:
+            defaults.update(range(offset, end))
+        elif BLOCK[0] <= offset and end <= BLOCK[1]:
             if any(b != 0xFF for b in source[offset:end]):
                 fail("the free block is not erased at 0x%05X-0x%05X" % (offset, end - 1))
         else:
@@ -142,6 +163,8 @@ def main():
                 fail("unexpected original bytes at 0x%05X (%s)" % (offset, row["name"]))
             written.add(offset)
         image[offset:end] = data
+    if args.version != "10.4" and len(defaults) != size:
+        fail("incomplete calibration settings block")
     missing = sorted(set(sites) - written)
     if missing:
         fail("write-list sites not written: " + ", ".join("0x%05X" % site for site in missing))
@@ -151,6 +174,8 @@ def main():
     if header[:4] != b"LTOV":
         fail("no LTOV header at 0x%05X" % BLOCK[0])
     version, code_start, code_end, data_end = struct.unpack_from("<HHHH", header, 4)
+    if version != expected or struct.unpack_from("<HH", header, 12) != (count, 0xC0D0 + (version & 255)):
+        fail("unexpected overlay version, catalogue size or magic")
     if 0x40000 + data_end != block_end:
         fail("the header's data end 0C:%04X is not the block's end 0x%05X" % (data_end, block_end))
     crc_end = struct.unpack_from("<I", image, 0x6FE00)[0]
@@ -162,14 +187,15 @@ def main():
     if not ms43_checksums.check(image):
         fail("the checksums do not verify")
     changed = [offset for offset in range(*CALIBRATION) if image[offset] != source[offset]
-               and not any(start <= offset < start + size for start, size in CALIBRATION_CHECKSUMS)]
+               and not any(start <= offset < start + size for start, size in allowed)]
     if changed:
         fail("the calibration changed at 0x%05X: refusing" % changed[0])
 
     open(out, "wb").write(image)
     print("overlay protocol %d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
-          % (version, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
-    print("calibration unchanged (apart from its checksum words)")
+          % (version & 255, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
+    print("V%s: calibration preserved except checksum words%s" %
+          (args.version, " and 40 bytes of Fun defaults" if defaults else ""))
     print("wrote %s" % out)
     print("program identity %s" % identity(image))
     return 0

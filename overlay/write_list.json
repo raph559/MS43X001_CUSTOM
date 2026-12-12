@@ -355,6 +355,24 @@
   "original": "DA0D9A02"
  },
  {
+  "offset": "0x3B9F8",
+  "name": "VE word reader",
+  "original": "DA0D6801",
+  "version": "11"
+ },
+ {
+  "offset": "0x3BA20",
+  "name": "VE word reader",
+  "original": "DA0D6801",
+  "version": "11"
+ },
+ {
+  "offset": "0x3BA48",
+  "name": "VE word reader",
+  "original": "DA0D6801",
+  "version": "11"
+ },
+ {
   "offset": "0x3CF24",
   "name": "ip_pvs_dif_cr_neg__pvs_max__n",
   "original": "DA0D9A02"

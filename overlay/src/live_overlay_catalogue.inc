@@ -140,11 +140,29 @@ tables:
         DW      001Fh, 004C0h, 48, 4 ; 135 ip_t_puc_deacc_5__n__maf_mmv
         DW      001Fh, 024DCh, 288, 4 ; 136 ip_tps_sp_pvs__pvs__n
         DW      001Fh, 025FCh, 32, 4 ; 137 ip_tps_sp_pvs_add_low_n__n_dif__
+        IFDEF   CAL_DEFAULTS
+        DW      001Ch, 01350h, 8, 2 ; 138 pops (V10.5: in the calibration)
+        DW      001Ch, 01358h, 8, 2 ; 139 reserved (V10.5: in the calibration)
+        DW      001Ch, 01360h, 8, 2 ; 140 downshift blip (V10.5: in the calibration)
+        DW      001Ch, 01368h, 8, 2 ; 141 downshift blip: gears and tap (V10.5: in the calibration)
+        DW      001Ch, 01370h, 8, 2 ; 142 downshift blip: gear ratios (V10.5: in the calibration)
+        ELSE
         DW      0033h, 03F80h, 8, 2 ; 138 pops
         DW      0033h, 03F88h, 8, 2 ; 139 reserved
         DW      0033h, 03F90h, 8, 2 ; 140 downshift blip
         DW      0033h, 03F98h, 8, 2 ; 141 downshift blip: gears and tap
         DW      0033h, 03FA0h, 8, 2 ; 142 downshift blip: gear ratios
+        ENDIF
+        IFDEF   VE_MAPS
+        DW      001Fh, 02E20h, 512, 4 ; 143 ip_map_ve_1__map__n
+        DW      001Fh, 03020h, 512, 4 ; 144 ip_map_ve_2__map__n
+        DW      001Fh, 03220h, 512, 4 ; 145 ip_map_ve_3__map__n
+        DW      001Fh, 03420h, 512, 4 ; 146 ip_map_ve_4__map__n
+        DW      001Fh, 03620h, 512, 4 ; 147 ip_map_ve_5__map__n
+        DW      001Fh, 03820h, 512, 4 ; 148 ip_map_ve_6__map__n
+        DW      001Fh, 03A20h, 512, 4 ; 149 ip_map_ve_7__map__n
+        DW      001Fh, 03C20h, 512, 4 ; 150 ip_map_ve_8__map__n
+        ENDIF
 
 crc_table:
         DW      00000h, 00000h

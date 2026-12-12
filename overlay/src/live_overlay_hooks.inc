@@ -395,3 +395,12 @@
         JMPS    0Ch, blip_reentry & 0FFFFh
         ORG     0BD4D4h
         JMPS    0Ch, pops_fuel & 0FFFFh
+
+        IFDEF   VE_MAPS
+        ORG     0BB9F8h
+        CALLS   0Ch, ve_reader & 0FFFFh
+        ORG     0BBA20h
+        CALLS   0Ch, ve_reader & 0FFFFh
+        ORG     0BBA48h
+        CALLS   0Ch, ve_reader & 0FFFFh
+        ENDIF

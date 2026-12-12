@@ -1,5 +1,4 @@
-; MS43X001 live overlay protocol 10 (V10.4). Build it with ../build_overlay.py on your own MS43X001 bin.
-; Code only: it writes the overlay's free flash block and its hook sites, never the calibration.
+; MS43X001 live overlay. The builder selects V10.4, V10.5 or V11.
 ; Copyright (C) 2026 raph559. GPL-3.0, as a modification of MS43X001 (MS4X project, GPL-3.0).
 ; Control: 00E6B0..00E6DF; idle/intake: 00E6E0..00E7C3; revision: 00E7C4..00E7C7.
 ; Main/AFR/exhaust: 041D00..041FBF; private request: 041FC0..041FD7; limiter: 041FD8..041FDF.
@@ -12,19 +11,30 @@
         CPU     80C167
         ASSUME  DPP0:1Ch, DPP1:3Bh, DPP2:10h, DPP3:3
 
-OVL_VERSION     EQU     10              ; (AS predefines VERSION)
-RICHER_ONLY     EQU     0               ; preserves the full original u8 range
-N_TABLES        EQU     143               ; the live tables (TABLES would be the label tables to AS)
+        IFDEF   VE_MAPS
+OVL_VERSION     EQU     11
+N_TABLES        EQU     151
+HEADER_VERSION  EQU     11
+        ELSE
+OVL_VERSION     EQU     10
+N_TABLES        EQU     143
+        IFDEF   CAL_DEFAULTS
+HEADER_VERSION  EQU     050Ah
+        ELSE
+HEADER_VERSION  EQU     040Ah
+        ENDIF
+        ENDIF
+RICHER_ONLY     EQU     0
 
 ; control in XRAM, reached through EXTP #3
-W_MAGIC         EQU     0E6B0h           ; C0DAh once the handler has initialised the window
+W_MAGIC         EQU     0E6B0h           ; MAGIC once the handler has initialised the window
 W_SEEN          EQU     0E6B2h           ; E2A6 at the last 0x6D frame
 W_DIR           EQU     0E6B8h           ; base records: state, ID, offset/4, control/link, CRC32
 W_COPY          EQU     0E6E0h           ; control end, followed by idle ignition and intake cam
 W_BITMAP        EQU     0E7B0h           ; 20-byte allocation presence index, only with overflow records
 COPY_BYTES      EQU     932
 MOST_WRITE      EQU     112             ; data bytes in one write: its request is then 128 bytes, inside the firmware's 129
-MAGIC           EQU     0C0DAh
+MAGIC           EQU     0C0D0h + OVL_VERSION
 SILENCE         EQU     300             ; nominal 3 s of processed firmware ticks
 W_SESSION       EQU     0E6B4h
 W_REV           EQU     0E7C4h
@@ -52,7 +62,7 @@ REP_DATA        EQU     0F750h
         ORG     0CB544h
 
 header: DB      "LTOV"                  ; the signature the app reads with DS2 command 06 at 0C:B544
-        DW      OVL_VERSION + 0400h     ; the high byte is the minor
+        DW      HEADER_VERSION     ; the high byte is the minor
         DW      code_start & 0FFFFh
         DW      code_end & 0FFFFh
         DW      data_end & 0FFFFh
@@ -81,6 +91,9 @@ code_start:
 
         INCLUDE "live_overlay_pops.inc"
 
+        IFDEF   VE_MAPS
+        INCLUDE "live_overlay_ve.inc"
+        ENDIF
 code_end:
 
         INCLUDE "live_overlay_catalogue.inc"
@@ -91,12 +104,17 @@ code_end:
         INCLUDE "live_overlay_triggers.inc"
         INCLUDE "live_overlay_blip_groups.inc"
         INCLUDE "live_overlay_blip.inc"
+        IFDEF   CAL_DEFAULTS
+data_end:
+        ORG     0F1350h
+        ELSE
         IF      $ > 0CFF80h
         ERROR   "the code overruns the flashed settings at 0C:FF80"
         ENDIF
 
 ; The flashed pops settings: off, 4.0 s, -23.625 deg, a real AFR of 7.0 (70), 4,000 rpm, 70.5 deg C, 3.0 deg TPS, 20 km/h.
         ORG     0CFF80h
+        ENDIF
 pops_defaults:
         DB      000h, 028h, 000h, 046h, 07Dh, 09Eh, 01Eh, 014h
 ; 139 reserved.
@@ -112,7 +130,9 @@ gears_defaults:
 ratio_defaults:
         DB      0E2h, 086h, 059h, 043h, 000h, 000h, 000h, 000h
 
+        IFNDEF  CAL_DEFAULTS
 data_end:
+        ENDIF
 
         INCLUDE "live_overlay_feature_hooks.inc"
 

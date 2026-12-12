@@ -59,9 +59,15 @@ fa_flash:
         MOV     R3, R2
         SUB     R3, #138
         SHL     R3, #3
+        IFDEF   CAL_DEFAULTS
+        ADD     R3, #1350h
+        ADD     R3, R5
+        MOV     R4, #1Ch
+        ELSE
         ADD     R3, #3F80h
         ADD     R3, R5
         MOV     R4, #33h
+        ENDIF
         RET
 fa_flash_x001:
         MOV     R3, R2
@@ -75,6 +81,10 @@ fa_flash_x001:
 ; R2 ID, R13 data pointer, R14 page. Preserve R2/R3/R6..R15; R4 reason or zero.
 ; No generic value-change limit: validate modes and protect the adjacent overboost byte.
 feature_validate:
+        IFDEF   VE_MAPS
+        CMP     R2, #143
+        JMPR    UGE, fv_ok
+        ENDIF
         CMP     R2, #138
         JMPA    Z, pops_validate
         JMPA    UGT, v10_validate
@@ -111,6 +121,10 @@ fv_range:
 
 ; Scalar inactive writes must supply one complete, valid group.
 feature_write_validate:
+        IFDEF   VE_MAPS
+        CMP     R2, #143
+        JMPR    UGE, fv_ok
+        ENDIF
         CMP     R2, #138
         JMPR    UGE, fwv_group
         CMP     R2, #126
