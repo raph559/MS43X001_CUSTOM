@@ -1,0 +1,76 @@
+"""Run with python -m unittest discover -s overlay. Set MS43_X001_BIN for real builds."""
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import build_overlay as builder
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.source = Path(folder.name) / "original.bin"
+        self.output = Path(folder.name) / "result.bin"
+
+    def run_build(self, version=None):
+        command = [sys.executable, "-I", builder.__file__, self.source, "--out", self.output]
+        if version:
+            command.extend(["--version", version])
+        if os.getenv("MS43_ASL_DIR"):
+            command.extend(["--asl-dir", os.environ["MS43_ASL_DIR"]])
+        return subprocess.run(command, capture_output=True, text=True)
+
+    def test_bad_inputs_create_no_output(self):
+        for size in (1, 0x80000):
+            self.source.write_bytes(bytes(size))
+            result = self.run_build("11")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("build_overlay:", result.stderr)
+            self.assertFalse(self.output.exists())
+
+    @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
+    def test_settings_must_be_erased(self):
+        source = bytearray(Path(os.environ["MS43_X001_BIN"]).read_bytes())
+        for address in (0x71350, 0x71377):
+            source[address] = 0
+            self.source.write_bytes(source)
+            for version in ("10.5", "11"):
+                result = self.run_build(version)
+                self.assertIn("need erased bytes", result.stderr)
+                self.assertFalse(self.output.exists())
+            source[address] = 255
+
+    @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
+    def test_compatibility_and_calibration(self):
+        original = Path(os.environ["MS43_X001_BIN"]).read_bytes()
+        self.source.write_bytes(original)
+        for version, identity in [
+            (None, "bb0c661eb8d7f87c628a7ae2fa35acf161b0893737b6a869c6644140ca077cdd"),
+            ("10.5", "db4acca302b8ae9f9431c04ea0737a5090ed4aac0c3ae8d188f6af9c7fa3e4d6"),
+            ("11", "f64375172bc4d215469c9fb9a25bac3a036cba7bdda7dcf754eea72c30697a02"),
+        ]:
+            with self.subTest(version=version):
+                result = self.run_build(version)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.source.read_bytes(), original)
+                image = self.output.read_bytes()
+                self.assertEqual(len(image), len(original))
+                self.assertEqual(builder.identity(image), identity)
+                self.assertEqual(image[:0x8000], original[:0x8000])
+                self.assertEqual(image[0x4FFE6:0x50000], original[0x4FFE6:0x50000])
+                allowed = {0x72FFC, 0x72FFD, 0x72FFE, 0x72FFF, 0x73FE0, 0x73FE1}
+                if version:
+                    allowed.update(range(0x71350, 0x71378))
+                    self.assertNotEqual(image[0x71350:0x71378], original[0x71350:0x71378])
+                changed = {i for i in range(0x70000, len(image)) if image[i] != original[i]}
+                self.assertFalse(changed - allowed)
+                if version == "11":
+                    base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
+                    for i in range(8):
+                        self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (143 + i)),
+                                         (31, 0x2E20 + 512 * i, 512, 4))

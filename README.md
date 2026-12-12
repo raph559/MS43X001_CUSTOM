@@ -4,13 +4,13 @@
 
 **MS43X001 with live tuning: change maps in the ECU while the engine runs, with no reflash.**
 
-A code-only add-on to [MS43X001](https://github.com/ms4x-net/MS43X-Custom-Firmware), the MS4X project's custom
+An add-on to [MS43X001](https://github.com/ms4x-net/MS43X-Custom-Firmware), the MS4X project's custom
 firmware for the Siemens MS43 (BMW M54).<br>
 It lets [MS43 Tuner](https://github.com/raph559/MS43_TUNER) send maps and settings to the ECU's RAM over the
 K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-[![Version: V10.4](https://img.shields.io/badge/overlay-V10.4-orange.svg)](overlay)
+[![Default: V10.4](https://img.shields.io/badge/overlay-V10.4-orange.svg)](overlay)
 [![Firmware: MS43X001](https://img.shields.io/badge/firmware-MS43X001%20(M54B25)-555.svg)](#compatibility)
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on%20Ko--fi-343B45?logo=kofi&logoColor=FF5E5B)](https://ko-fi.com/raph559)
 
@@ -23,6 +23,22 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 > executes the real MS43X001 code on scripted drives, and has also run in one E46 M54B25. Wider vehicle
 > validation is still pending. Keep your original bin, flash a build only if you can flash it back, and use
 > the Fun features only on a closed road or a track.
+
+## Choose an overlay
+
+| Build option | Catalogue | Changes |
+|---|---|---|
+| Default or `--version 10.4` | 143 entries | Existing overlay, with Fun defaults in the program |
+| `--version 10.5` | 143 entries | Moves the five Fun settings groups into calibration |
+| `--version 11` | 151 entries | Adds VE1 through VE8 to V10.5, retaining 16-bit cells |
+
+V10.5 and V11 are experimental. The V11 VE tests run on the emulator. Vehicle validation is pending.
+With the reference M54B25 calibration, V11 passes all seven standard emulator drives. With one
+modified calibration, the injector duty check failed under full load on V10.4, V10.5 and V11.
+The same modified input passed without an overlay. This remains unresolved. Test your own combination.
+
+Each 16 by 16 VE table takes 512 of the 896 available bytes. Switch off and free the active VE table before
+loading another. Other maps can also occupy that space. Use a matching build of MS43 Tuner.
 
 ## What it adds
 
@@ -41,15 +57,15 @@ into the bin and flash it.
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/how-it-works.svg" width="100%" alt="How it works: MS43X001's code jumps at 216 hook sites to the overlay in its free flash block, which reads each map's live copy in RAM; your tune stays unchanged, and MS43 Tuner sends checked edits over DS2 on the K-line">
+  <img src="docs/assets/how-it-works.svg" width="100%" alt="How it works: MS43X001's code jumps at the hook sites to the overlay in its free flash block, which reads each map's live copy in RAM; your tune stays unchanged, and MS43 Tuner sends checked edits over DS2 on the K-line">
 </p>
 
 - The overlay lives in flash space MS43X001 leaves erased. At each place the firmware reads a supported map, a
   hook jumps to the overlay, which reads the live copy in RAM when it is switched on and the flashed one otherwise.
 - The app talks to it with one DS2 command. Every write is checked (session, revision, CRC-32, value limits) before
   the ECU uses it, and if the app goes silent the ECU goes back to the flashed values.
-- The build writes code only: the overlay block, the hook sites and the five checksums. Your maps and settings
-  stay exactly as they are; the build checks it byte by byte.
+- V10.4 preserves calibration values. V10.5 and V11 also initialise 40 bytes of Fun settings in erased
+  calibration space. All builds check the remaining calibration against the input, allowing checksum updates.
 
 What V10.4 does, its protocol and how it was checked are in [docs/live-overlay-v10.md](docs/live-overlay-v10.md).
 
@@ -69,7 +85,7 @@ Flasher, then open it in MS43 Tuner: the Live tuning and Fun tabs find the overl
 the build makes are in [overlay/README.md](overlay/README.md).
 
 The build refuses a bin whose program is not a supported MS43X001, a bin that is already patched, and any write
-outside the overlay block and the hook sites.
+outside the [allowed regions](overlay/README.md#what-the-build-changes).
 
 ## Compatibility
 
@@ -79,13 +95,13 @@ outside the overlay block and the hook sites.
 | Other MS43X001 variants (B22, B30, other releases) | Refused until their program is checked: the hooks would land on the wrong code |
 | Stock MS430069 family | Not supported |
 
-The calibration can be anything: your own tune is kept as it is.
+V10.5 and V11 require erased bytes at `0x71350..0x71377`. Start from the unpatched donor for every build.
 
 ## What's in this repository
 
 | Path | What |
 |:---|:---|
-| [`overlay/`](overlay) | **The current version (V10.4) and its code-only build.** Start here. |
+| [`overlay/`](overlay) | **Build V10.4, V10.5 or V11.** Start here. |
 | [`docs/`](docs) | What V10.4 does, its protocol and how it was checked |
 
 Earlier versions are in the git history.

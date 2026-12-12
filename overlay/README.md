@@ -1,4 +1,4 @@
-# The live-tuning overlay (V10.4)
+# The live-tuning overlay (V10.4, V10.5 and V11)
 
 A small add-on to **MS43X001**, the MS4X project's custom firmware for the Siemens MS43. It lives in
 MS43X001's free flash space and lets MS43 Tuner change maps and settings in the ECU's RAM over DS2 on
@@ -28,17 +28,20 @@ Every feature is off until you turn it on in the app.
 ## What the build changes
 
 [`build_overlay.py`](build_overlay.py) takes **your own MS43X001 bin** and writes a patched copy next to
-it. It writes code only:
+it. V10.4 is the default. Use a fresh, unpatched input for each version.
 
-- the overlay itself, into MS43X001's erased flash block at `0x4B544`..`0x4FFE6`;
-- a jump to it at each of the 216 hook sites in [`write_list.json`](write_list.json), each checked
-  against MS43X001's original bytes first;
-- the five checksums, fixed and verified.
+- All builds write the overlay inside the erased block from `0x4B544` up to but excluding `0x4FFE6`.
+  They check every hook against [the original bytes](write_list.json) and verify five checksums.
+- V10.4 and V10.5 install 216 hooks. V11 adds three VE lookup hooks. It checks the original pointer vector
+  and keeps the VE data at `0x7EE20..0x7FE1F` intact. Entries 143 through 150 map to VE1 through VE8 in order.
+- V10.5 and V11 require 40 erased bytes at `0x71350..0x71377` for the five Fun groups (138 through 142).
+  The build stops if any byte is in use. V10.4 keeps those groups in the program.
+- Apart from those settings and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
+  The builder rejects unexpected writes and protects the boot block, validity tags and programming signature.
 
-Your calibration (`0x70000` onwards: maps, injector flow, limiter, every tune value) comes out byte for
-byte as it went in, apart from its two checksum words; the build checks this and refuses otherwise. It
-also refuses a bin whose program is not MS43X001's, a bin already patched, and any write outside the
-block and the hook sites. The boot block and the validity tags are never written.
+V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Switching off a table keeps it
+allocated until you free it. The VE tests cover the C167 lookups, blending, live changes and fallback
+to flash in the emulator. They do not establish vehicle compatibility.
 
 Supported program: MS43X001 (Oct 2025 release, M54B25). Other MS43X001 variants are refused until their
 program is checked.
@@ -50,17 +53,25 @@ You need Python 3.10 or later, and AS, Alfred Arnold's Macro Assembler
 
 ```bash
 python -I build_overlay.py YOUR.bin
+python -I build_overlay.py YOUR.bin --version 10.5
+python -I build_overlay.py YOUR.bin --version 11
 ```
 
 - With `asl` on PATH it runs natively. Otherwise give its folder with `--asl-dir`; on Windows without a
   native AS, the build runs it in WSL (`--wsl`, default `Ubuntu-24.04`), and `--asl-dir` is a WSL path.
 - `--out OUT.bin` names the result; the default is `YOUR-live-overlay-v10_4.bin`.
 - The build prints the result's program identity (SHA-256 of the program code, excluding calibration).
-  Use the identity from your current build when reporting a problem; an older overlay's digest does
-  not identify V10.4.
+  Include the version and identity when reporting a problem.
 
 Flash the result with MS4X Flasher, as any bin. Then open it in MS43 Tuner: the Live tuning and Fun tabs
 find the overlay on the ECU and in the bin.
+
+## Verification
+
+Run `python -m unittest discover -s overlay -v` from the repository root. Set `MS43_X001_BIN` to an
+unpatched, supported donor and optionally `MS43_ASL_DIR` to the assembler directory to exercise all three
+builds. Tests use temporary copies. To run the VE tests on the result, see
+[MS43 Emulator](https://github.com/raph559/MS43_EMULATOR#build-and-test).
 
 ## The source
 
@@ -88,6 +99,7 @@ lines fixes every address, so moving one changes the bin.
 | [`live_overlay_blip_groups.inc`](src/live_overlay_blip_groups.inc) | Groups 139 to 142: limits, reads and validation |
 | [`live_overlay_blip.inc`](src/live_overlay_blip.inc) | The torque guard and the downshift blip |
 | [`live_overlay_feature_hooks.inc`](src/live_overlay_feature_hooks.inc) | The patched sites of the LC, NLS and RAL reads (generated) |
+| [`live_overlay_ve.inc`](src/live_overlay_ve.inc) | V11 16-bit VE lookup and watch support |
 | [`live_overlay_hooks.inc`](src/live_overlay_hooks.inc) | Every other patched site in the firmware |
 
 The files marked generated come from scripts in the author's lab; the rest is edited by hand.

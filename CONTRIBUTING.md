@@ -27,7 +27,8 @@ and program identity, so the work is not done twice.
   and the hook sites in [`overlay/write_list.json`](overlay/write_list.json); the build refuses anything else.
 - Test a change in [MS43_EMULATOR](https://github.com/raph559/MS43_EMULATOR) before any car: the standard drives
   and the overlay's drives must still pass.
-- Never change calibration values in a code change. Tune values belong to each owner's bin.
+- Preserve the donor tune. V10.5 and V11 initialise only the documented 40-byte block in erased
+  calibration space. Check all three outputs against the original, allowing for checksums.
 
 ## Pull requests
 
