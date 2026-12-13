@@ -26,6 +26,9 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 ## Choose an overlay
 
+For VE live tuning, use [MS43 Tuner v0.3.0-beta.1](https://github.com/raph559/MS43_TUNER/releases/tag/v0.3.0-beta.1)
+and select `--version 11` when you build. The Windows v0.2.0 release only supports V10.4.
+
 | Build option | Catalogue | Changes |
 |---|---|---|
 | Default or `--version 10.4` | 143 entries | Existing overlay, with Fun defaults in the program |
@@ -77,10 +80,10 @@ Assembler, `asl` and `p2hex`). On Windows without a native AS, the build runs it
 ```bash
 git clone https://github.com/raph559/MS43X001_CUSTOM.git
 cd MS43X001_CUSTOM/overlay
-python -I build_overlay.py path/to/your_ms43x001.bin
+python -I build_overlay.py path/to/your_ms43x001.bin --version 11
 ```
 
-It writes `your_ms43x001-live-overlay-v10_4.bin` next to your bin, which it only reads. Flash the result with MS4X
+This example creates `your_ms43x001-live-overlay-v11.bin` next to the original. Omitting `--version` builds V10.4. Flash the result with MS4X
 Flasher, then open it in MS43 Tuner: the Live tuning and Fun tabs find the overlay. The options and every check
 the build makes are in [overlay/README.md](overlay/README.md).
 
