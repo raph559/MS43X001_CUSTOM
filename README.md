@@ -26,7 +26,7 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 ## Choose an overlay
 
-For VE live tuning, use [MS43 Tuner v0.3.0-beta.1](https://github.com/raph559/MS43_TUNER/releases/tag/v0.3.0-beta.1)
+For VE live tuning, use [MS43 Tuner v0.3.0](https://github.com/raph559/MS43_TUNER/releases/tag/v0.3.0)
 and select `--version 11` when you build. The Windows v0.2.0 release only supports V10.4.
 
 | Build option | Catalogue | Changes |
