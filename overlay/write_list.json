@@ -358,19 +358,28 @@
   "offset": "0x3B9F8",
   "name": "VE word reader",
   "original": "DA0D6801",
-  "version": "11"
+  "version": [
+   "11",
+   "0.4"
+  ]
  },
  {
   "offset": "0x3BA20",
   "name": "VE word reader",
   "original": "DA0D6801",
-  "version": "11"
+  "version": [
+   "11",
+   "0.4"
+  ]
  },
  {
   "offset": "0x3BA48",
   "name": "VE word reader",
   "original": "DA0D6801",
-  "version": "11"
+  "version": [
+   "11",
+   "0.4"
+  ]
  },
  {
   "offset": "0x3CF24",
@@ -1096,5 +1105,305 @@
   "offset": "0x6FE00",
   "name": "program checksum range",
   "original": "43B50C00"
+ },
+ {
+  "offset": "0x1DCEE",
+  "name": "RAM relocation 1CE8h->1B78h (MOVB 1CE8h, RL4)",
+  "original": "E81C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x1DD08",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB 1CEAh, RL4)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x1DD22",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB 1CEAh, RL4)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x1DD54",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB 1CEAh, RL5)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x3F25C",
+  "name": "RAM relocation 1CE8h->1B78h (MOVB 1CE8h, RL4)",
+  "original": "E81C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44368",
+  "name": "RAM relocation 9CF0h->9B80h (MOV R4, 9CF0h)",
+  "original": "F09C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4437A",
+  "name": "RAM relocation 9CF0h->9B80h (MOV R12, 9CF0h)",
+  "original": "F09C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44386",
+  "name": "RAM relocation 9CF2h->9B82h (MOV 9CF2h, R4)",
+  "original": "F29C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4438E",
+  "name": "RAM relocation 9CF4h->9B84h (MOV 9CF4h, R4)",
+  "original": "F49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44392",
+  "name": "RAM relocation 9CF2h->9B82h (MOV R4, 9CF2h)",
+  "original": "F29C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x443BC",
+  "name": "RAM relocation 9CF0h->9B80h (MOV R14, 9CF0h)",
+  "original": "F09C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x443D4",
+  "name": "RAM relocation 9CF8h->9B88h (MOV 9CF8h, R4)",
+  "original": "F89C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x443D8",
+  "name": "RAM relocation 9CFCh->9B8Ch (MOV 9CFCh, R4)",
+  "original": "FC9C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x443DE",
+  "name": "RAM relocation 9CFCh->9B8Ch (MOV R13, 9CFCh)",
+  "original": "FC9C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x443E4",
+  "name": "RAM relocation 9CFCh->9B8Ch (MOV 9CFCh, R4)",
+  "original": "FC9C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4440C",
+  "name": "RAM relocation 9CF2h->9B82h (MOV R13, 9CF2h)",
+  "original": "F29C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4441E",
+  "name": "RAM relocation 9CF8h->9B88h (MOV R13, 9CF8h)",
+  "original": "F89C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4442C",
+  "name": "RAM relocation 9CF8h->9B88h (MOV 9CF8h, R4)",
+  "original": "F89C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4444E",
+  "name": "RAM relocation 9CF2h->9B82h (MOV R13, 9CF2h)",
+  "original": "F29C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44456",
+  "name": "RAM relocation 9CF6h->9B86h (MOV 9CF6h, R4)",
+  "original": "F69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44466",
+  "name": "RAM relocation 9CFEh->9B8Eh (MOV 9CFEh, R4)",
+  "original": "FE9C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44484",
+  "name": "RAM relocation 9CF4h->9B84h (MOV R14, 9CF4h)",
+  "original": "F49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x444A0",
+  "name": "RAM relocation 9CFAh->9B8Ah (MOV 9CFAh, R4)",
+  "original": "FA9C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x444B0",
+  "name": "RAM relocation 9CF6h->9B86h (MOV R13, 9CF6h)",
+  "original": "F69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x444BA",
+  "name": "RAM relocation 9CF8h->9B88h (MOV R13, 9CF8h)",
+  "original": "F89C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4460E",
+  "name": "RAM relocation 9CF0h->9B80h (MOV 9CF0h, R4)",
+  "original": "F09C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x44614",
+  "name": "RAM relocation 9CF0h->9B80h (MOV 9CF0h, ZEROS)",
+  "original": "F09C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x4487C",
+  "name": "RAM relocation 9CF1h->9B81h (MOVB RL5, 9CF1h)",
+  "original": "F19C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x604AE",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVBZ R12, 1CEAh)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x604BA",
+  "name": "RAM relocation 1CEAh->1B7Ah (SUBB 1CEAh, F11Eh)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x604BE",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB RL4, 1CEAh)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x604D4",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB 1CEAh, RL4)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x612BE",
+  "name": "RAM relocation 9CE4h->9B74h (MOV R2, #9CE4h)",
+  "original": "E49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x612E0",
+  "name": "RAM relocation 9CE4h->9B74h (MOV 9CE4h, [R1])",
+  "original": "E49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x612F0",
+  "name": "RAM relocation 9CE6h->9B76h (MOV 9CE6h, R13)",
+  "original": "E69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x612F4",
+  "name": "RAM relocation 9CE7h->9B77h (ADDB 9CE7h, RL3)",
+  "original": "E79C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x6133C",
+  "name": "RAM relocation 9CE7h->9B77h (CMPB RL3, 9CE7h)",
+  "original": "E79C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x61386",
+  "name": "RAM relocation 9CE4h->9B74h (SUBB RL3, 9CE4h)",
+  "original": "E49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x613C4",
+  "name": "RAM relocation 9CE6h->9B76h (MOV R3, 9CE6h)",
+  "original": "E69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x613E6",
+  "name": "RAM relocation 9CE6h->9B76h (XOR R12, 9CE6h)",
+  "original": "E69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x6140A",
+  "name": "RAM relocation 9CE6h->9B76h (ADD 9CE6h, R3)",
+  "original": "E69C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x61664",
+  "name": "RAM relocation 9CE4h->9B74h (MOV 9CE4h, R12)",
+  "original": "E49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x61668",
+  "name": "RAM relocation 9CE5h->9B75h (ADDB RL1, 9CE5h)",
+  "original": "E59C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x6169C",
+  "name": "RAM relocation 9CE4h->9B74h (MOV 9CE4h, R12)",
+  "original": "E49C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x616A0",
+  "name": "RAM relocation 9CE5h->9B75h (MOVBZ R1, 9CE5h)",
+  "original": "E59C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x64D86",
+  "name": "RAM relocation 1CEAh->1B7Ah (MOVB 1CEAh, RL0)",
+  "original": "EA1C",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x6E49A",
+  "name": "events 37h..39h: second CAN",
+  "original": "D62A0E00285D0C00422C0E00",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x6E4CA",
+  "name": "FDEE.12: second-CAN receive",
+  "original": "7C1B0E00",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x638D4",
+  "name": "after-run second-CAN call",
+  "original": "DA0E5A25",
+  "version": "0.4"
+ },
+ {
+  "offset": "0x45C9C",
+  "name": "development start-up flag",
+  "original": "2D",
+  "version": "0.4"
  }
 ]

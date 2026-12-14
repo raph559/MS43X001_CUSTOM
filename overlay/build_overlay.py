@@ -1,9 +1,10 @@
 """Build the live-tuning overlay into a copy of your own MS43X001 bin.
 
-    python -I build_overlay.py YOUR.bin [--version {10.4,10.5,11}] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
+    python -I build_overlay.py YOUR.bin [--version {10.4,10.5,11,0.4}] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
 
 Accepts a supported, unpatched 512 KiB MS43X001 image. Changes only the overlay
-block, checked hook sites, checksum words and optional Fun defaults. Other calibration bytes must
+block, checked hook sites, checksum words, optional Fun defaults, and (for 0.4)
+relocated CRC-32 tables in verified blank flash. Other calibration bytes must
 remain unchanged. Writes a separate file and never flashes the ECU.
 
 Build requirements and options: overlay/README.md.
@@ -27,12 +28,15 @@ SIZE = 0x80000
 BLOCK = (0x4B544, 0x4FFE6)          # MS43X001's free flash, up to the programming signature
 NEVER = [(0x00000, 0x08000), (0x4FFE6, 0x50000), (0x6FFF0, 0x70000), (0x7FFF0, 0x80000)]
 CALIBRATION = (0x70000, 0x80000)
-# V10.5 and V11 store five eight-byte settings groups in erased calibration space.
+# V10.5, V11 and 0.4 store five eight-byte settings groups in erased calibration space.
 SETTINGS = (0x71350, 40)
+# Firmware 0.4 moves the two CRC-32 lookup tables into verified erased program flash.
+CRC_TABLES = (0x2DD70, 2176)
 VERSIONS = {
-    "10.4": (0x040A, 143, []),
-    "10.5": (0x050A, 143, ["-D", "CAL_DEFAULTS"]),
-    "11": (0x000B, 151, ["-D", "CAL_DEFAULTS,VE_MAPS"]),
+    "10.4": (0x040A, 143, 0xC0DA, []),
+    "10.5": (0x050A, 143, 0xC0DA, ["-D", "CAL_DEFAULTS"]),
+    "11": (0x000B, 151, 0xC0DB, ["-D", "CAL_DEFAULTS,VE_MAPS"]),
+    "0.4": (0x010B, 183, 0xC0DC, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04"]),
 }
 # These checksum words can change on every build. Recomputing all five checksums
 # also fixes stale calibration CRCs that MS4X Flasher would repair when flashing.
@@ -126,32 +130,41 @@ def main():
     if program not in SUPPORTED:
         fail("this bin's program is not one this overlay is built for (program identity %s).\n"
              "It needs an unpatched MS43X001 program." % program)
-    expected, count, defines = VERSIONS[args.version]
+    expected, count, expected_magic, defines = VERSIONS[args.version]
     allowed = list(CALIBRATION_CHECKSUMS)
     start, size = SETTINGS
+    crc_start, crc_size = CRC_TABLES
     if args.version != "10.4":
         if source[start:start+size] != b"\xff" * size:
             fail("Fun settings need erased bytes at 0x71350..0x71377")
         allowed.append(SETTINGS)
-    if args.version == "11" and struct.unpack_from("<8H", source, 0x6CCE4) != tuple(range(0x2E20, 0x3E20, 512)):
+    if args.version in ("11", "0.4") and struct.unpack_from("<8H", source, 0x6CCE4) != tuple(range(0x2E20, 0x3E20, 512)):
         fail("unexpected VE pointer vector")
+    if args.version == "0.4" and source[crc_start:crc_start+crc_size] != b"\xff" * crc_size:
+        fail("firmware 0.4 CRC tables need erased bytes at 0x2DD70..0x2E5EF")
     out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + ".bin"
     if os.path.exists(out) and os.path.samefile(out, args.bin):
         fail("--out must not be your bin")
     print("program: %s" % SUPPORTED[program])
 
-    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST))
-             if row.get("version", args.version) == args.version}
+    def site_matches(row):
+        version = row.get("version", args.version)
+        return args.version in version if isinstance(version, list) else version == args.version
+
+    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST)) if site_matches(row)}
     records = [(address & 0x7FFFF, bytes(data)) for address, data in read_ihex(assemble(args.asl_dir, args.wsl, defines))]
     image = bytearray(source)
     written = set()
     defaults = set()
+    crc_tables_written = set()
     for offset, data in records:
         end = offset + len(data)
         if any(offset < stop and end > start for start, stop in NEVER):
             fail("a record writes file 0x%05X-0x%05X: the boot block, a tag or the signature" % (offset, end - 1))
         if args.version != "10.4" and start <= offset and end <= start + size:
             defaults.update(range(offset, end))
+        elif args.version == "0.4" and crc_start <= offset and end <= crc_start + crc_size:
+            crc_tables_written.update(range(offset, end))
         elif BLOCK[0] <= offset and end <= BLOCK[1]:
             if any(b != 0xFF for b in source[offset:end]):
                 fail("the free block is not erased at 0x%05X-0x%05X" % (offset, end - 1))
@@ -165,6 +178,8 @@ def main():
         image[offset:end] = data
     if args.version != "10.4" and len(defaults) != size:
         fail("incomplete calibration settings block")
+    if args.version == "0.4" and len(crc_tables_written) != crc_size:
+        fail("incomplete CRC tables block")
     missing = sorted(set(sites) - written)
     if missing:
         fail("write-list sites not written: " + ", ".join("0x%05X" % site for site in missing))
@@ -174,7 +189,7 @@ def main():
     if header[:4] != b"LTOV":
         fail("no LTOV header at 0x%05X" % BLOCK[0])
     version, code_start, code_end, data_end = struct.unpack_from("<HHHH", header, 4)
-    if version != expected or struct.unpack_from("<HH", header, 12) != (count, 0xC0D0 + (version & 255)):
+    if version != expected or struct.unpack_from("<HH", header, 12) != (count, expected_magic):
         fail("unexpected overlay version, catalogue size or magic")
     if 0x40000 + data_end != block_end:
         fail("the header's data end 0C:%04X is not the block's end 0x%05X" % (data_end, block_end))
@@ -192,10 +207,11 @@ def main():
         fail("the calibration changed at 0x%05X: refusing" % changed[0])
 
     open(out, "wb").write(image)
-    print("overlay protocol %d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
-          % (version & 255, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
-    print("V%s: calibration preserved except checksum words%s" %
-          (args.version, " and 40 bytes of Fun defaults" if defaults else ""))
+    print("overlay protocol %d.%d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
+          % (version & 255, version >> 8, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
+    label = "Firmware 0.4" if args.version == "0.4" else "V" + args.version
+    print("%s: calibration preserved except checksum words%s" %
+          (label, " and 40 bytes of Fun defaults" if defaults else ""))
     print("wrote %s" % out)
     print("program identity %s" % identity(image))
     return 0

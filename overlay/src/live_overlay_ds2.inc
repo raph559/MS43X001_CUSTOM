@@ -193,7 +193,7 @@ sub_load:
         MOVBZ   R4, REQ_ARG+2
         OR      R6, R4
         MOV     R4, R6
-        AND     R4, #3
+        AND     R4, #OFFSET_MASK
         JMPA    NZ, bad_range
         CALLA   UC, table_info
         CMP     R6, #COPY_BYTES
@@ -202,9 +202,9 @@ sub_load:
         ADD     R7, R10
         CMP     R7, #COPY_BYTES
         JMPA    UGT, bad_range
-        CMP     R6, #704
+        CMP     R6, #POOL_B
         JMPR    UGE, ld_boundary_ok
-        CMP     R7, #668
+        CMP     R7, #POOL_A_END
         JMPA    UGT, bad_range
 ld_boundary_ok:
         CALLA   UC, entry_addr
@@ -221,7 +221,7 @@ ld_boundary_ok:
         JMPA    NZ, bad_range
         JMPA    UC, ld_check_overlap
 ld_existing_extra:
-        CMP     R4, #50
+        CMP     R4, #MAX_OVERFLOW
         JMPA    UGT, bad_range
         SHL     R4, #2
         ADD     R4, #W_COPY
@@ -232,7 +232,7 @@ ld_new:
         MOVBZ   R4, REQ_ARG+3
         CMP     R4, #255
         JMPR    Z, ld_find_base
-        CMP     R4, #50
+        CMP     R4, #MAX_OVERFLOW
         JMPA    UGT, bad_range
         SHL     R4, #2
         ADD     R4, #W_COPY
@@ -254,7 +254,7 @@ ld_check_overlap:
         CMP     R3, #W_COPY
         JMPR    ULT, ld_other_start
         MOV     R15, R3
-        SUB     R15, #(W_COPY-704)
+        SUB     R15, #(W_COPY-POOL_B)
         MOV     R8, R15
         ADD     R8, #8
         CMP     R6, R8
@@ -269,7 +269,7 @@ ld_other_start:
         CMP     R3, #W_COPY
         JMPR    ULT, ld_index_ok
 ld_index_needed:
-        CMP     R7, #912
+        CMP     R7, #(COPY_BYTES-BITMAP_BYTES)
         JMPA    UGT, bad_overlap
 ld_index_ok:
         MOV     R9, #W_DIR
@@ -296,12 +296,12 @@ ld_other:
         EXTP    #3, #1
         MOVB    RL4, [R9+2]
         MOVBZ   R8, RL4
-        SHL     R8, #2
+        SHL     R8, #OFFSET_SHIFT
         MOV     R5, R8
         ADD     R5, R10
         CMP     R15, #0FFFFh
         JMPR    Z, ld_other_index_ok
-        CMP     R5, #912
+        CMP     R5, #(COPY_BYTES-BITMAP_BYTES)
         JMPA    UGT, bad_overlap
 ld_other_index_ok:
         CALLA   UC, load_range_conflict
@@ -310,7 +310,7 @@ ld_other_index_ok:
         CMP     R9, #W_COPY
         JMPR    ULT, ld_overlap_next
         MOV     R8, R9
-        SUB     R8, #(W_COPY-704)
+        SUB     R8, #(W_COPY-POOL_B)
         MOV     R5, R8
         ADD     R5, #8
         CALLA   UC, load_range_conflict
@@ -325,7 +325,7 @@ ld_overlap_next:
         CMP     R9, #0
         JMPA    NZ, ld_overlap_loop
         MOV     R4, R6
-        SHR     R4, #2
+        SHR     R4, #OFFSET_SHIFT
         EXTP    #3, #2
         MOVB    [R3+2], RL4
         MOVB    [R3+1], RL2
@@ -596,12 +596,12 @@ st_entry:
         ADD     R5, #8
         CMP     R3, #(W_DIR + 8*BASE_SLOTS)
         JMPR    ULT, st_entry
-        MOV     R9, #(COPY_BYTES-36)
+        MOV     R9, #BUDGET
         EXTP    #3, #1
         MOVBZ   R4, W_DIR+35
         CMP     R4, #255
         JMPR    Z, fr_no_index
-        SUB     R9, #20
+        SUB     R9, #BITMAP_BYTES
 fr_no_index:
         MOV     R3, #W_DIR
 fr_loop:
@@ -695,7 +695,7 @@ crc_update:
         OR      R6, R7
         SHR     R9, #8
         MOV     R8, R6
-        EXTS    #0Ch, #2
+        EXTS    #CRC_SEG, #2
         MOV     R4, [R5]
         MOV     R7, [R5+2]
         XOR     R8, R4
@@ -892,16 +892,16 @@ ram_info:
         EXTP    #3, #1
         MOVB    RL4, [R3+2]
         MOVBZ   R13, RL4
-        SHL     R13, #2
+        SHL     R13, #OFFSET_SHIFT
         MOV     R14, #10h
-        CMP     R13, #704
+        CMP     R13, #POOL_B
         JMPR    ULT, ri_external
-        SUB     R13, #704
+        SUB     R13, #POOL_B
         ADD     R13, #26E0h
         MOV     R14, #3
         RET
 ri_external:
-        ADD     R13, #1D00h
+        ADD     R13, #POOL_A
         RET
 
 sub_open:

@@ -448,14 +448,14 @@ word_address:
         EXTP #3, #1
         MOVB RL4, [R3+2]
         MOVBZ R3, RL4
-        SHL R3, #2
-        CMP R3, #704
+        SHL R3, #OFFSET_SHIFT
+        CMP R3, #POOL_B
         JMPR ULT, wa_external
-        ADD R3, #(26E0h-704)
+        ADD R3, #(26E0h-POOL_B)
         MOV R4, #3
         RET
 wa_external:
-        ADD R3, #1D00h
+        ADD R3, #POOL_A
         MOV R4, #10h
         RET
 wa_flash:

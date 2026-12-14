@@ -100,7 +100,7 @@ entry_next:
         EXTP    #3, #1
         MOVB    RL4, [R3+3]
         MOVBZ   R4, RL4
-        CMP     R4, #50
+        CMP     R4, #MAX_OVERFLOW
         JMPR    UGT, en_end
         SHL     R4, #2
         ADD     R4, #W_COPY
@@ -188,7 +188,7 @@ bi_clear:
         EXTP    #3, #1
         MOV     [R4], R5
         ADD     R4, #2
-        CMP     R4, #(W_BITMAP+20)
+        CMP     R4, #(W_BITMAP+BITMAP_BYTES)
         JMPR    ULT, bi_clear
         MOV     R3, #W_DIR
 bi_base:

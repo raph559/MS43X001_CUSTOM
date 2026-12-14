@@ -1,7 +1,8 @@
-; MS43X001 live overlay. The builder selects V10.4, V10.5 or V11.
+; MS43X001 live overlay. The builder selects V10.4, V10.5, V11 or Firmware 0.4.
 ; Copyright (C) 2026 raph559. GPL-3.0, as a modification of MS43X001 (MS4X project, GPL-3.0).
-; Control: 00E6B0..00E6DF; idle/intake: 00E6E0..00E7C3; revision: 00E7C4..00E7C7.
-; Main/AFR/exhaust: 041D00..041FBF; private request: 041FC0..041FD7; limiter: 041FD8..041FDF.
+; V10.4..V11 XRAM: control 00E6B0..00E6DF; pool B (idle/intake) 00E6E0..00E7C3; revision 00E7C4..00E7C7;
+; pool A (main/AFR/exhaust) 041D00..041F9B. FW 0.4 merges reclaimed second-CAN RAM into pool A 041B90..041F9B.
+; Private request: 041FC0..041FD7; limiter: 041FD8..041FDF.
 ; The disabled service monitor must remain disabled. No flash programming occurs at runtime.
 ;
 ; This file holds the equates, the header, the flashed settings and the order of the parts; the code is in the
@@ -11,6 +12,23 @@
         CPU     80C167
         ASSUME  DPP0:1Ch, DPP1:3Bh, DPP2:10h, DPP3:3
 
+        IFDEF   FW04
+OVL_VERSION     EQU     11
+N_TABLES        EQU     183
+HEADER_VERSION  EQU     010Bh           ; the high byte is the minor (protocol 11.1 / Firmware 0.4)
+MAGIC           EQU     0C0DCh
+W_BITMAP        EQU     0E7ACh          ; 24-byte allocation presence index, only with overflow records
+BITMAP_BYTES    EQU     24
+COPY_BYTES      EQU     1268            ; logical end: pool A 0..1035, pool B 1040..1267
+POOL_A          EQU     1B90h           ; pool A in page 10h: 041B90..041F9B
+POOL_A_END      EQU     1036
+POOL_B          EQU     1040            ; XRAM 00E6E0, as before
+BUDGET          EQU     1264            ; 1036 + 228
+OFFSET_SHIFT    EQU     3               ; directory data starts stored as offset / 8
+OFFSET_MASK     EQU     7
+MAX_OVERFLOW    EQU     49
+CRC_SEG         EQU     0Ah             ; CRC tables moved to blank flash at 0A:DD70
+        ELSE
         IFDEF   VE_MAPS
 OVL_VERSION     EQU     11
 N_TABLES        EQU     151
@@ -24,17 +42,27 @@ HEADER_VERSION  EQU     050Ah
 HEADER_VERSION  EQU     040Ah
         ENDIF
         ENDIF
+MAGIC           EQU     0C0D0h + OVL_VERSION
+W_BITMAP        EQU     0E7B0h          ; 20-byte allocation presence index, only with overflow records
+BITMAP_BYTES    EQU     20
+COPY_BYTES      EQU     932
+POOL_A          EQU     1D00h
+POOL_A_END      EQU     668
+POOL_B          EQU     704
+BUDGET          EQU     COPY_BYTES - 36
+OFFSET_SHIFT    EQU     2
+OFFSET_MASK     EQU     3
+MAX_OVERFLOW    EQU     50
+CRC_SEG         EQU     0Ch
+        ENDIF
 RICHER_ONLY     EQU     0
 
 ; control in XRAM, reached through EXTP #3
 W_MAGIC         EQU     0E6B0h           ; MAGIC once the handler has initialised the window
 W_SEEN          EQU     0E6B2h           ; E2A6 at the last 0x6D frame
-W_DIR           EQU     0E6B8h           ; base records: state, ID, offset/4, control/link, CRC32
+W_DIR           EQU     0E6B8h           ; base records: state, ID, offset/step, control/link, CRC32
 W_COPY          EQU     0E6E0h           ; control end, followed by idle ignition and intake cam
-W_BITMAP        EQU     0E7B0h           ; 20-byte allocation presence index, only with overflow records
-COPY_BYTES      EQU     932
 MOST_WRITE      EQU     112             ; data bytes in one write: its request is then 128 bytes, inside the firmware's 129
-MAGIC           EQU     0C0D0h + OVL_VERSION
 SILENCE         EQU     300             ; nominal 3 s of processed firmware ticks
 W_SESSION       EQU     0E6B4h
 W_REV           EQU     0E7C4h
@@ -92,19 +120,31 @@ code_start:
         INCLUDE "live_overlay_pops.inc"
 
         IFDEF   VE_MAPS
+        IFDEF   FW04
+        INCLUDE "live_overlay_v04_ve.inc"
+fence_rets:
+        RETS                            ; the fenced second-CAN entries
+        ELSE
         INCLUDE "live_overlay_ve.inc"
+        ENDIF
         ENDIF
 code_end:
 
         INCLUDE "live_overlay_catalogue.inc"
 
+        IFNDEF  FW04
+        INCLUDE "live_overlay_crc_table.inc"
         INCLUDE "live_overlay_crc_zero_powers.inc"
+        ENDIF
 
         INCLUDE "live_overlay_watch.inc"
         INCLUDE "live_overlay_triggers.inc"
         INCLUDE "live_overlay_blip_groups.inc"
         INCLUDE "live_overlay_blip.inc"
         IFDEF   CAL_DEFAULTS
+        IF      $ > 0CFFE6h
+        ERROR   "the code overruns the program identity at 0C:FFE6"
+        ENDIF
 data_end:
         ORG     0F1350h
         ELSE
@@ -137,3 +177,15 @@ data_end:
         INCLUDE "live_overlay_feature_hooks.inc"
 
         INCLUDE "live_overlay_hooks.inc"
+
+        IFDEF   FW04
+; The CRC tables, in flash that is blank in the unpatched image (read with EXTS #0Ah).
+        ORG     0ADD70h
+        INCLUDE "live_overlay_crc_table.inc"
+        INCLUDE "live_overlay_crc_zero_powers.inc"
+        IF      $ <> 0AE5F0h
+        ERROR   "the CRC tables are not 2176 bytes"
+        ENDIF
+
+        INCLUDE "live_overlay_v04_patches.inc"
+        ENDIF

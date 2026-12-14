@@ -162,262 +162,38 @@ tables:
         DW      001Fh, 03820h, 512, 4 ; 148 ip_map_ve_6__map__n
         DW      001Fh, 03A20h, 512, 4 ; 149 ip_map_ve_7__map__n
         DW      001Fh, 03C20h, 512, 4 ; 150 ip_map_ve_8__map__n
+        IFDEF   FW04
+        DW      001Fh, 02E20h, 80, 4 ; 151 ip_map_ve_1__zone_2
+        DW      001Fh, 02E20h, 144, 4 ; 152 ip_map_ve_1__zone_4
+        DW      001Fh, 02E20h, 208, 4 ; 153 ip_map_ve_1__zone_6
+        DW      001Fh, 02E20h, 272, 4 ; 154 ip_map_ve_1__zone_8
+        DW      001Fh, 03020h, 80, 4 ; 155 ip_map_ve_2__zone_2
+        DW      001Fh, 03020h, 144, 4 ; 156 ip_map_ve_2__zone_4
+        DW      001Fh, 03020h, 208, 4 ; 157 ip_map_ve_2__zone_6
+        DW      001Fh, 03020h, 272, 4 ; 158 ip_map_ve_2__zone_8
+        DW      001Fh, 03220h, 80, 4 ; 159 ip_map_ve_3__zone_2
+        DW      001Fh, 03220h, 144, 4 ; 160 ip_map_ve_3__zone_4
+        DW      001Fh, 03220h, 208, 4 ; 161 ip_map_ve_3__zone_6
+        DW      001Fh, 03220h, 272, 4 ; 162 ip_map_ve_3__zone_8
+        DW      001Fh, 03420h, 80, 4 ; 163 ip_map_ve_4__zone_2
+        DW      001Fh, 03420h, 144, 4 ; 164 ip_map_ve_4__zone_4
+        DW      001Fh, 03420h, 208, 4 ; 165 ip_map_ve_4__zone_6
+        DW      001Fh, 03420h, 272, 4 ; 166 ip_map_ve_4__zone_8
+        DW      001Fh, 03620h, 80, 4 ; 167 ip_map_ve_5__zone_2
+        DW      001Fh, 03620h, 144, 4 ; 168 ip_map_ve_5__zone_4
+        DW      001Fh, 03620h, 208, 4 ; 169 ip_map_ve_5__zone_6
+        DW      001Fh, 03620h, 272, 4 ; 170 ip_map_ve_5__zone_8
+        DW      001Fh, 03820h, 80, 4 ; 171 ip_map_ve_6__zone_2
+        DW      001Fh, 03820h, 144, 4 ; 172 ip_map_ve_6__zone_4
+        DW      001Fh, 03820h, 208, 4 ; 173 ip_map_ve_6__zone_6
+        DW      001Fh, 03820h, 272, 4 ; 174 ip_map_ve_6__zone_8
+        DW      001Fh, 03A20h, 80, 4 ; 175 ip_map_ve_7__zone_2
+        DW      001Fh, 03A20h, 144, 4 ; 176 ip_map_ve_7__zone_4
+        DW      001Fh, 03A20h, 208, 4 ; 177 ip_map_ve_7__zone_6
+        DW      001Fh, 03A20h, 272, 4 ; 178 ip_map_ve_7__zone_8
+        DW      001Fh, 03C20h, 80, 4 ; 179 ip_map_ve_8__zone_2
+        DW      001Fh, 03C20h, 144, 4 ; 180 ip_map_ve_8__zone_4
+        DW      001Fh, 03C20h, 208, 4 ; 181 ip_map_ve_8__zone_6
+        DW      001Fh, 03C20h, 272, 4 ; 182 ip_map_ve_8__zone_8
         ENDIF
-
-crc_table:
-        DW      00000h, 00000h
-        DW      03096h, 07707h
-        DW      0612Ch, 0EE0Eh
-        DW      051BAh, 09909h
-        DW      0C419h, 0076Dh
-        DW      0F48Fh, 0706Ah
-        DW      0A535h, 0E963h
-        DW      095A3h, 09E64h
-        DW      08832h, 00EDBh
-        DW      0B8A4h, 079DCh
-        DW      0E91Eh, 0E0D5h
-        DW      0D988h, 097D2h
-        DW      04C2Bh, 009B6h
-        DW      07CBDh, 07EB1h
-        DW      02D07h, 0E7B8h
-        DW      01D91h, 090BFh
-        DW      01064h, 01DB7h
-        DW      020F2h, 06AB0h
-        DW      07148h, 0F3B9h
-        DW      041DEh, 084BEh
-        DW      0D47Dh, 01ADAh
-        DW      0E4EBh, 06DDDh
-        DW      0B551h, 0F4D4h
-        DW      085C7h, 083D3h
-        DW      09856h, 0136Ch
-        DW      0A8C0h, 0646Bh
-        DW      0F97Ah, 0FD62h
-        DW      0C9ECh, 08A65h
-        DW      05C4Fh, 01401h
-        DW      06CD9h, 06306h
-        DW      03D63h, 0FA0Fh
-        DW      00DF5h, 08D08h
-        DW      020C8h, 03B6Eh
-        DW      0105Eh, 04C69h
-        DW      041E4h, 0D560h
-        DW      07172h, 0A267h
-        DW      0E4D1h, 03C03h
-        DW      0D447h, 04B04h
-        DW      085FDh, 0D20Dh
-        DW      0B56Bh, 0A50Ah
-        DW      0A8FAh, 035B5h
-        DW      0986Ch, 042B2h
-        DW      0C9D6h, 0DBBBh
-        DW      0F940h, 0ACBCh
-        DW      06CE3h, 032D8h
-        DW      05C75h, 045DFh
-        DW      00DCFh, 0DCD6h
-        DW      03D59h, 0ABD1h
-        DW      030ACh, 026D9h
-        DW      0003Ah, 051DEh
-        DW      05180h, 0C8D7h
-        DW      06116h, 0BFD0h
-        DW      0F4B5h, 021B4h
-        DW      0C423h, 056B3h
-        DW      09599h, 0CFBAh
-        DW      0A50Fh, 0B8BDh
-        DW      0B89Eh, 02802h
-        DW      08808h, 05F05h
-        DW      0D9B2h, 0C60Ch
-        DW      0E924h, 0B10Bh
-        DW      07C87h, 02F6Fh
-        DW      04C11h, 05868h
-        DW      01DABh, 0C161h
-        DW      02D3Dh, 0B666h
-        DW      04190h, 076DCh
-        DW      07106h, 001DBh
-        DW      020BCh, 098D2h
-        DW      0102Ah, 0EFD5h
-        DW      08589h, 071B1h
-        DW      0B51Fh, 006B6h
-        DW      0E4A5h, 09FBFh
-        DW      0D433h, 0E8B8h
-        DW      0C9A2h, 07807h
-        DW      0F934h, 00F00h
-        DW      0A88Eh, 09609h
-        DW      09818h, 0E10Eh
-        DW      00DBBh, 07F6Ah
-        DW      03D2Dh, 0086Dh
-        DW      06C97h, 09164h
-        DW      05C01h, 0E663h
-        DW      051F4h, 06B6Bh
-        DW      06162h, 01C6Ch
-        DW      030D8h, 08565h
-        DW      0004Eh, 0F262h
-        DW      095EDh, 06C06h
-        DW      0A57Bh, 01B01h
-        DW      0F4C1h, 08208h
-        DW      0C457h, 0F50Fh
-        DW      0D9C6h, 065B0h
-        DW      0E950h, 012B7h
-        DW      0B8EAh, 08BBEh
-        DW      0887Ch, 0FCB9h
-        DW      01DDFh, 062DDh
-        DW      02D49h, 015DAh
-        DW      07CF3h, 08CD3h
-        DW      04C65h, 0FBD4h
-        DW      06158h, 04DB2h
-        DW      051CEh, 03AB5h
-        DW      00074h, 0A3BCh
-        DW      030E2h, 0D4BBh
-        DW      0A541h, 04ADFh
-        DW      095D7h, 03DD8h
-        DW      0C46Dh, 0A4D1h
-        DW      0F4FBh, 0D3D6h
-        DW      0E96Ah, 04369h
-        DW      0D9FCh, 0346Eh
-        DW      08846h, 0AD67h
-        DW      0B8D0h, 0DA60h
-        DW      02D73h, 04404h
-        DW      01DE5h, 03303h
-        DW      04C5Fh, 0AA0Ah
-        DW      07CC9h, 0DD0Dh
-        DW      0713Ch, 05005h
-        DW      041AAh, 02702h
-        DW      01010h, 0BE0Bh
-        DW      02086h, 0C90Ch
-        DW      0B525h, 05768h
-        DW      085B3h, 0206Fh
-        DW      0D409h, 0B966h
-        DW      0E49Fh, 0CE61h
-        DW      0F90Eh, 05EDEh
-        DW      0C998h, 029D9h
-        DW      09822h, 0B0D0h
-        DW      0A8B4h, 0C7D7h
-        DW      03D17h, 059B3h
-        DW      00D81h, 02EB4h
-        DW      05C3Bh, 0B7BDh
-        DW      06CADh, 0C0BAh
-        DW      08320h, 0EDB8h
-        DW      0B3B6h, 09ABFh
-        DW      0E20Ch, 003B6h
-        DW      0D29Ah, 074B1h
-        DW      04739h, 0EAD5h
-        DW      077AFh, 09DD2h
-        DW      02615h, 004DBh
-        DW      01683h, 073DCh
-        DW      00B12h, 0E363h
-        DW      03B84h, 09464h
-        DW      06A3Eh, 00D6Dh
-        DW      05AA8h, 07A6Ah
-        DW      0CF0Bh, 0E40Eh
-        DW      0FF9Dh, 09309h
-        DW      0AE27h, 00A00h
-        DW      09EB1h, 07D07h
-        DW      09344h, 0F00Fh
-        DW      0A3D2h, 08708h
-        DW      0F268h, 01E01h
-        DW      0C2FEh, 06906h
-        DW      0575Dh, 0F762h
-        DW      067CBh, 08065h
-        DW      03671h, 0196Ch
-        DW      006E7h, 06E6Bh
-        DW      01B76h, 0FED4h
-        DW      02BE0h, 089D3h
-        DW      07A5Ah, 010DAh
-        DW      04ACCh, 067DDh
-        DW      0DF6Fh, 0F9B9h
-        DW      0EFF9h, 08EBEh
-        DW      0BE43h, 017B7h
-        DW      08ED5h, 060B0h
-        DW      0A3E8h, 0D6D6h
-        DW      0937Eh, 0A1D1h
-        DW      0C2C4h, 038D8h
-        DW      0F252h, 04FDFh
-        DW      067F1h, 0D1BBh
-        DW      05767h, 0A6BCh
-        DW      006DDh, 03FB5h
-        DW      0364Bh, 048B2h
-        DW      02BDAh, 0D80Dh
-        DW      01B4Ch, 0AF0Ah
-        DW      04AF6h, 03603h
-        DW      07A60h, 04104h
-        DW      0EFC3h, 0DF60h
-        DW      0DF55h, 0A867h
-        DW      08EEFh, 0316Eh
-        DW      0BE79h, 04669h
-        DW      0B38Ch, 0CB61h
-        DW      0831Ah, 0BC66h
-        DW      0D2A0h, 0256Fh
-        DW      0E236h, 05268h
-        DW      07795h, 0CC0Ch
-        DW      04703h, 0BB0Bh
-        DW      016B9h, 02202h
-        DW      0262Fh, 05505h
-        DW      03BBEh, 0C5BAh
-        DW      00B28h, 0B2BDh
-        DW      05A92h, 02BB4h
-        DW      06A04h, 05CB3h
-        DW      0FFA7h, 0C2D7h
-        DW      0CF31h, 0B5D0h
-        DW      09E8Bh, 02CD9h
-        DW      0AE1Dh, 05BDEh
-        DW      0C2B0h, 09B64h
-        DW      0F226h, 0EC63h
-        DW      0A39Ch, 0756Ah
-        DW      0930Ah, 0026Dh
-        DW      006A9h, 09C09h
-        DW      0363Fh, 0EB0Eh
-        DW      06785h, 07207h
-        DW      05713h, 00500h
-        DW      04A82h, 095BFh
-        DW      07A14h, 0E2B8h
-        DW      02BAEh, 07BB1h
-        DW      01B38h, 00CB6h
-        DW      08E9Bh, 092D2h
-        DW      0BE0Dh, 0E5D5h
-        DW      0EFB7h, 07CDCh
-        DW      0DF21h, 00BDBh
-        DW      0D2D4h, 086D3h
-        DW      0E242h, 0F1D4h
-        DW      0B3F8h, 068DDh
-        DW      0836Eh, 01FDAh
-        DW      016CDh, 081BEh
-        DW      0265Bh, 0F6B9h
-        DW      077E1h, 06FB0h
-        DW      04777h, 018B7h
-        DW      05AE6h, 08808h
-        DW      06A70h, 0FF0Fh
-        DW      03BCAh, 06606h
-        DW      00B5Ch, 01101h
-        DW      09EFFh, 08F65h
-        DW      0AE69h, 0F862h
-        DW      0FFD3h, 0616Bh
-        DW      0CF45h, 0166Ch
-        DW      0E278h, 0A00Ah
-        DW      0D2EEh, 0D70Dh
-        DW      08354h, 04E04h
-        DW      0B3C2h, 03903h
-        DW      02661h, 0A767h
-        DW      016F7h, 0D060h
-        DW      0474Dh, 04969h
-        DW      077DBh, 03E6Eh
-        DW      06A4Ah, 0AED1h
-        DW      05ADCh, 0D9D6h
-        DW      00B66h, 040DFh
-        DW      03BF0h, 037D8h
-        DW      0AE53h, 0A9BCh
-        DW      09EC5h, 0DEBBh
-        DW      0CF7Fh, 047B2h
-        DW      0FFE9h, 030B5h
-        DW      0F21Ch, 0BDBDh
-        DW      0C28Ah, 0CABAh
-        DW      09330h, 053B3h
-        DW      0A3A6h, 024B4h
-        DW      03605h, 0BAD0h
-        DW      00693h, 0CDD7h
-        DW      05729h, 054DEh
-        DW      067BFh, 023D9h
-        DW      07A2Eh, 0B366h
-        DW      04AB8h, 0C461h
-        DW      01B02h, 05D68h
-        DW      02B94h, 02A6Fh
-        DW      0BE37h, 0B40Bh
-        DW      08EA1h, 0C30Ch
-        DW      0DF1Bh, 05A05h
-        DW      0EF8Dh, 02D02h
+        ENDIF

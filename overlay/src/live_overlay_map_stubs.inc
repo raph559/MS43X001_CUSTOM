@@ -917,7 +917,7 @@ rd_link:
         EXTP    #3, #1
         MOV     R4, [R3+2]
         SHR     R4, #8
-        CMP     R4, #50
+        CMP     R4, #MAX_OVERFLOW
         JMPR    UGT, to_reader
         SHL     R4, #2
         ADD     R4, #W_COPY
@@ -935,17 +935,17 @@ rd_found:
         EXTP    #3, #1
         MOVB    RL4, [R3+2]
         MOVBZ   R4, RL4
-        SHL     R4, #2
+        SHL     R4, #OFFSET_SHIFT
         MOV     R13, #10h
-        CMP     R4, #704
+        CMP     R4, #POOL_B
         JMPR    ULT, rd_external
-        SUB     R4, #704
+        SUB     R4, #POOL_B
         ADD     R4, #26E0h
         MOV     R12, R4
         MOV     R13, #3
         JMPR    UC, to_reader
 rd_external:
-        ADD     R4, #1D00h
+        ADD     R4, #POOL_A
         MOV     R12, R4
 
 to_reader:

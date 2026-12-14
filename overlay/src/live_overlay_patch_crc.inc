@@ -36,7 +36,7 @@ delta_byte:
         OR      R6, R7
         SHR     R9, #8
         MOV     R8, R6
-        EXTS    #0Ch, #2
+        EXTS    #CRC_SEG, #2
         MOV     R4, [R5]
         MOV     R7, [R5+2]
         XOR     R8, R4
@@ -56,7 +56,7 @@ delta_power:
         MOV     R10, #32
 delta_bit:
         JNB     R8.0, delta_shift
-        EXTS    #0Ch, #2
+        EXTS    #CRC_SEG, #2
         MOV     R4, [R11]
         MOV     R5, [R11+2]
         XOR     R6, R4

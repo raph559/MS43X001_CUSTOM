@@ -41,16 +41,16 @@ fa_find:
         EXTP    #3, #1
         MOVB    RL4, [R3+2]
         MOVBZ   R4, RL4
-        SHL     R4, #2
+        SHL     R4, #OFFSET_SHIFT
         MOV     R3, R4
         ADD     R3, R5
-        CMP     R4, #704
+        CMP     R4, #POOL_B
         JMPR    ULT, fa_external
-        ADD     R3, #(26E0h-704)
+        ADD     R3, #(26E0h-POOL_B)
         MOV     R4, #3
         RET
 fa_external:
-        ADD     R3, #1D00h
+        ADD     R3, #POOL_A
         MOV     R4, #10h
         RET
 fa_flash:

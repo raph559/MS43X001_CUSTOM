@@ -1073,18 +1073,18 @@ watch_alias:
         CMP     R3, #0
         JMPR    Z, wa_store
         EXTP    #3, #1
-        MOVB    RL4, [R3+2]             ; the logical offset / 4
+        MOVB    RL4, [R3+2]             ; the logical offset / step
         MOVBZ   R4, RL4
-        SHL     R4, #2
+        SHL     R4, #OFFSET_SHIFT
         MOV     R5, #10h
-        CMP     R4, #704
+        CMP     R4, #POOL_B
         JMPR    ULT, wa_pool_a
-        SUB     R4, #704
+        SUB     R4, #POOL_B
         ADD     R4, #26E0h
         MOV     R5, #3
         JMPR    UC, wa_store
 wa_pool_a:
-        ADD     R4, #1D00h
+        ADD     R4, #POOL_A
 wa_store:
         PUSH    0FF10h                  ; PSW
         BCLR    0FF10h.11               ; IEN off: no hook sees a page with another map's offset
