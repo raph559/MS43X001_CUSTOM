@@ -26,22 +26,16 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 ## Choose an overlay
 
-For VE live tuning, use [MS43 Tuner v0.3.0](https://github.com/raph559/MS43_TUNER/releases/tag/v0.3.0)
-and select `--version 11` when you build. The Windows v0.2.0 release only supports V10.4.
+For multi-size VE zones and 1,264 B live RAM, pair **MS43 Tuner v0.4.0** with `--version 0.4`. From `0.4` on, the firmware, app and emulator share the same release number.
 
-| Build option | Catalogue | Changes |
-|---|---|---|
-| Default or `--version 10.4` | 143 entries | Existing overlay, with Fun defaults in the program |
-| `--version 10.5` | 143 entries | Moves the five Fun settings groups into calibration |
-| `--version 11` | 151 entries | Adds VE1 through VE8 to V10.5, retaining 16-bit cells |
+| Build option | Catalogue | Live RAM | Changes |
+|---|---|---|---|
+| Default or `--version 10.4` | 143 entries | 896 B | Existing overlay, with Fun defaults in the program |
+| `--version 10.5` | 143 entries | 896 B | Moves the five Fun settings groups into calibration (`0x71350`) |
+| `--version 11` | 151 entries | 896 B | Firmware 0.3 — adds full 16-bit `VE1..VE8` (one VE at a time) |
+| `--version 0.4` | 183 entries | 1,264 B | Reclaims 368 B dev-CAN RAM (Pool A `1,036` B + Pool B `228` B) and adds 4-tier sparse VE zones (`80 / 144 / 208 / 272` B) |
 
-V10.5 and V11 are experimental. The V11 VE tests run on the emulator. Vehicle validation is pending.
-With the reference M54B25 calibration, V11 passes all seven standard emulator drives. With one
-modified calibration, the injector duty check failed under full load on V10.4, V10.5 and V11.
-The same modified input passed without an overlay. This remains unresolved. Test your own combination.
-
-Each 16 by 16 VE table takes 512 of the 896 available bytes. Switch off and free the active VE table before
-loading another. Other maps can also occupy that space. Use a matching build of MS43 Tuner.
+Firmware `0.4` has been validated in the emulator and on a physical 8 KiB bench MS43 (simulated crank signal, stock VE data); edited VE cells under real engine load on a running car remain pending. Use `--version 10.4` for the road-tested baseline, and start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
 
 ## What it adds
 
@@ -80,11 +74,11 @@ Assembler, `asl` and `p2hex`). On Windows without a native AS, the build runs it
 ```bash
 git clone https://github.com/raph559/MS43X001_CUSTOM.git
 cd MS43X001_CUSTOM/overlay
-python -I build_overlay.py path/to/your_ms43x001.bin --version 11
+python -I build_overlay.py path/to/your_ms43x001.bin --version 0.4
 ```
 
-This example creates `your_ms43x001-live-overlay-v11.bin` next to the original. Omitting `--version` builds V10.4. Flash the result with MS4X
-Flasher, then open it in MS43 Tuner: the Live tuning and Fun tabs find the overlay. The options and every check
+This example creates `your_ms43x001-live-overlay-v0_4.bin` next to the original. Omitting `--version` builds V10.4. Flash the result with MS4X
+Flasher (full 512 KiB write for `10.5`, `11` and `0.4`), then open it in MS43 Tuner: the Live tuning and Fun tabs find the overlay. The options and every check
 the build makes are in [overlay/README.md](overlay/README.md).
 
 The build refuses a bin whose program is not a supported MS43X001, a bin that is already patched, and any write
@@ -104,8 +98,8 @@ V10.5 and V11 require erased bytes at `0x71350..0x71377`. Start from the unpatch
 
 | Path | What |
 |:---|:---|
-| [`overlay/`](overlay) | **Build V10.4, V10.5 or V11.** Start here. |
-| [`docs/`](docs) | What V10.4 does, its protocol and how it was checked |
+| [`overlay/`](overlay) | **Build V10.4, V10.5, V11 or 0.4.** Start here. |
+| [`docs/`](docs) | Design, protocol, emulator and bench validation notes |
 
 Earlier versions are in the git history.
 

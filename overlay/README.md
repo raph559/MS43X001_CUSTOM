@@ -1,4 +1,4 @@
-# The live-tuning overlay (V10.4, V10.5 and V11)
+# The live-tuning overlay (V10.4, V10.5, V11 and 0.4)
 
 A small add-on to **MS43X001**, the MS4X project's custom firmware for the Siemens MS43. It lives in
 MS43X001's free flash space and lets MS43 Tuner change maps and settings in the ECU's RAM over DS2 on
@@ -32,16 +32,20 @@ it. V10.4 is the default. Use a fresh, unpatched input for each version.
 
 - All builds write the overlay inside the erased block from `0x4B544` up to but excluding `0x4FFE6`.
   They check every hook against [the original bytes](write_list.json) and verify five checksums.
-- V10.4 and V10.5 install 216 hooks. V11 adds three VE lookup hooks. It checks the original pointer vector
-  and keeps the VE data at `0x7EE20..0x7FE1F` intact. Entries 143 through 150 map to VE1 through VE8 in order.
-- V10.5 and V11 require 40 erased bytes at `0x71350..0x71377` for the five Fun groups (138 through 142).
+- V10.4 and V10.5 install 216 hooks. V11 and 0.4 add three VE lookup hooks, check the original pointer vector,
+  and keep the VE data at `0x7EE20..0x7FE1F` intact. Entries 143 through 150 map to VE1 through VE8 in order.
+- V10.5, V11 and 0.4 require 40 erased bytes at `0x71350..0x71377` for the five Fun groups (138 through 142).
   The build stops if any byte is in use. V10.4 keeps those groups in the program.
+- Firmware 0.4 adds 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
+  and 4 dev-CAN fences), reserves IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and places its
+  2,176 B CRC-32 tables in erased flash at `0x2DD70..0x2E5EF` (`0A:DD70`).
 - Apart from those settings and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
   The builder rejects unexpected writes and protects the boot block, validity tags and programming signature.
 
-V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Switching off a table keeps it
-allocated until you free it. The VE tests cover the C167 lookups, blending, live changes and fallback
-to flash in the emulator. They do not establish vehicle compatibility.
+V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Firmware 0.4 expands live RAM to
+1,264 B across Pool A (1,036 B) and Pool B (228 B) and adds multi-size VE zones so up to all 8 VEs (in 2-
+or 4-square zones) or two full 512 B VEs plus a zone can run together. See
+[docs/live-overlay-0.4.md](../docs/live-overlay-0.4.md) for emulator and bench test details.
 
 Supported program: MS43X001 (Oct 2025 release, M54B25). Other MS43X001 variants are refused until their
 program is checked.
@@ -55,6 +59,7 @@ You need Python 3.10 or later, and AS, Alfred Arnold's Macro Assembler
 python -I build_overlay.py YOUR.bin
 python -I build_overlay.py YOUR.bin --version 10.5
 python -I build_overlay.py YOUR.bin --version 11
+python -I build_overlay.py YOUR.bin --version 0.4
 ```
 
 - With `asl` on PATH it runs natively. Otherwise give its folder with `--asl-dir`; on Windows without a
@@ -93,6 +98,7 @@ lines fixes every address, so moving one changes the bin.
 | [`live_overlay_word_stubs.inc`](src/live_overlay_word_stubs.inc) | The 16-bit maps' stubs (generated) |
 | [`live_overlay_pops.inc`](src/live_overlay_pops.inc) | Pops on lift-off, the real AFR targets, and the spark and throttle hooks the blip shares |
 | [`live_overlay_catalogue.inc`](src/live_overlay_catalogue.inc) | The catalogue: each table's flash page, offset, size and flags |
+| [`live_overlay_crc_table.inc`](src/live_overlay_crc_table.inc) | CRC-32 lookup table (segment `0C`, or `0A:DD70` on `0.4`) |
 | [`live_overlay_crc_zero_powers.inc`](src/live_overlay_crc_zero_powers.inc) | CRC advance matrices (generated) |
 | [`live_overlay_watch.inc`](src/live_overlay_watch.inc) | The watched map |
 | [`live_overlay_triggers.inc`](src/live_overlay_triggers.inc) | Switch triggers for launch control, no-lift shift and anti-lag |
@@ -100,7 +106,9 @@ lines fixes every address, so moving one changes the bin.
 | [`live_overlay_blip.inc`](src/live_overlay_blip.inc) | The torque guard and the downshift blip |
 | [`live_overlay_feature_hooks.inc`](src/live_overlay_feature_hooks.inc) | The patched sites of the LC, NLS and RAL reads (generated) |
 | [`live_overlay_ve.inc`](src/live_overlay_ve.inc) | V11 16-bit VE lookup and watch support |
+| [`live_overlay_v04_ve.inc`](src/live_overlay_v04_ve.inc) | Firmware 0.4 16-bit VE lookup with 4-tier sparse zones |
 | [`live_overlay_hooks.inc`](src/live_overlay_hooks.inc) | Every other patched site in the firmware |
+| [`live_overlay_v04_patches.inc`](src/live_overlay_v04_patches.inc) | Firmware 0.4 RAM relocations and second-CAN fence sites |
 
 The files marked generated come from scripts in the author's lab; the rest is edited by hand.
 
