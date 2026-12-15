@@ -39,10 +39,23 @@ class BuildTests(unittest.TestCase):
         for address in (0x71350, 0x71377):
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("10.5", "11"):
+            for version in ("10.5", "11", "0.4"):
                 result = self.run_build(version)
                 self.assertIn("need erased bytes", result.stderr)
                 self.assertFalse(self.output.exists())
+            source[address] = 255
+
+    @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
+    def test_crc_tables_region_must_be_erased(self):
+        source = bytearray(Path(os.environ["MS43_X001_BIN"]).read_bytes())
+        for address in (0x2DD70, 0x2E5EF):
+            self.assertEqual(source[address], 255)
+            source[address] = 0
+            self.source.write_bytes(source)
+            result = self.run_build("0.4")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not one this overlay is built for", result.stderr)
+            self.assertFalse(self.output.exists())
             source[address] = 255
 
     @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
@@ -53,6 +66,7 @@ class BuildTests(unittest.TestCase):
             (None, "bb0c661eb8d7f87c628a7ae2fa35acf161b0893737b6a869c6644140ca077cdd"),
             ("10.5", "db4acca302b8ae9f9431c04ea0737a5090ed4aac0c3ae8d188f6af9c7fa3e4d6"),
             ("11", "f64375172bc4d215469c9fb9a25bac3a036cba7bdda7dcf754eea72c30697a02"),
+            ("0.4", "74c8bf8694be7c6ae4552a1d483d7fd67fc001f03d88a39a86924ec9bad18597"),
         ]:
             with self.subTest(version=version):
                 result = self.run_build(version)
@@ -69,8 +83,18 @@ class BuildTests(unittest.TestCase):
                     self.assertNotEqual(image[0x71350:0x71378], original[0x71350:0x71378])
                 changed = {i for i in range(0x70000, len(image)) if image[i] != original[i]}
                 self.assertFalse(changed - allowed)
-                if version == "11":
+                if version in ("11", "0.4"):
                     base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
                     for i in range(8):
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (143 + i)),
                                          (31, 0x2E20 + 512 * i, 512, 4))
+                if version == "0.4":
+                    self.assertNotEqual(image[0x2DD70:0x2E5F0], original[0x2DD70:0x2E5F0])
+                    header = image[0x4B544:0x4B554]
+                    self.assertEqual(struct.unpack_from("<H", header, 4)[0], 0x010B)
+                    self.assertEqual(struct.unpack_from("<HH", header, 12), (183, 0xC0DC))
+                    base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
+                    for i in range(8):
+                        for t, slots in enumerate((2, 4, 6, 8)):
+                            self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (151 + 4 * i + t)),
+                                             (31, 0x2E20 + 512 * i, slots * 32 + 16, 4))
