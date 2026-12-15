@@ -35,7 +35,7 @@ For multi-size VE zones and 1,264 B live RAM, pair **MS43 Tuner v0.4.0** with `-
 | `--version 11` | 151 entries | 896 B | Firmware 0.3 — adds full 16-bit `VE1..VE8` (one VE at a time) |
 | `--version 0.4` | 183 entries | 1,264 B | Reclaims 368 B dev-CAN RAM (Pool A `1,036` B + Pool B `228` B) and adds 4-tier sparse VE zones (`80 / 144 / 208 / 272` B) |
 
-Firmware `0.4` has been validated in the emulator and on a physical 8 KiB bench MS43 (simulated crank signal, stock VE data); edited VE cells under real engine load on a running car remain pending. Use `--version 10.4` for the road-tested baseline, and start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
+Firmware `0.4` has been validated in the emulator as well as my car and a physical 8 KiB bench MS43; wider vehicle validation is still pending. Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
 
 ## What it adds
 
