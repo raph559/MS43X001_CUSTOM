@@ -80,6 +80,10 @@ ws_next:
         JMPR    ULT, ws_find
         MOV     R2, #0FFh
 ws_found:
+        IFDEF   HRT
+        CALLS   0Ah, hrt_watch & 0FFFFh
+        MOV     W_WOFF, R5
+        ENDIF
         MOVB    W_ROWIX, RL2
         MOV     W_WPAGE, R4
         BSET    W_ON

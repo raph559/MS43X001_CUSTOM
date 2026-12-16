@@ -29,10 +29,16 @@ word_map127_find:
         MOV R3, [R0+]
         MOV R2, [R0+]
         MOV R4, [R0+]
+        IFDEF HRT
+        CALLS 0Ah, hrt_word127 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 0022Ah
 word_map127_flash:
         MOV R4, [R0+]
+        IFDEF HRT
+        CALLS 0Ah, hrt_word127 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 0022Ah
 word_map128:
@@ -101,10 +107,16 @@ word_map129_find:
         MOV R3, [R0+]
         MOV R2, [R0+]
         MOV R4, [R0+]
+        IFDEF HRT
+        CALLS 0Ah, hrt_word129 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 0022Ah
 word_map129_flash:
         MOV R4, [R0+]
+        IFDEF HRT
+        CALLS 0Ah, hrt_word129 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 0022Ah
 word_map130:

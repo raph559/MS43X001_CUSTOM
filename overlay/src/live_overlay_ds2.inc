@@ -2,6 +2,11 @@
 ; It keeps R0 and saves R6-R9 and R15 on the user stack, as the firmware's handlers do; R1 is left alone. The serial-line task
 ; sends F74D.. once this returns.
 handler:
+        IFDEF   HRT
+        MOV     R4, #1
+        EXTP    #10h, #1
+        MOV     HRT_BUSY, R4
+        ENDIF
         MOV     [-R0], R15
         MOV     [-R0], R9
         MOV     [-R0], R8
@@ -51,8 +56,23 @@ h_stamp:
 h_open:
         CMP     R5, #10
         JMPR    NZ, h_patch
+        IFDEF   HRT
+        CMP     R4, #10
+        JMPR    Z, hrt_open_extended
         CMP     R4, #9
         JMPA    NZ, bad_len
+        MOV     R5, #1                  ; legacy open requests always mean slot 1
+        JMPR    UC, hrt_open_check
+hrt_open_extended:
+        MOVBZ   R5, REQ_SESSION+4       ; new client supplies its expected slot
+hrt_open_check:
+        CALLS   0Ah, hrt_current & 0FFFFh
+        CMP     R4, R5
+        JMPA    NZ, bad_range
+        ELSE
+        CMP     R4, #9
+        JMPA    NZ, bad_len
+        ENDIF
         JMPA    UC, sub_open
 h_patch:
         CMP     R5, #9
@@ -175,6 +195,11 @@ ack_same:
         MOVB    RL4, #8
         MOVB    REP_LEN, RL4
 h_exit:
+        IFDEF   HRT
+        MOV     R4, #0
+        EXTP    #10h, #1
+        MOV     HRT_BUSY, R4
+        ENDIF
         MOV     R6, [R0+]
         MOV     R7, [R0+]
         MOV     R8, [R0+]
@@ -331,6 +356,11 @@ ld_overlap_next:
         MOVB    [R3+1], RL2
         CALLA   UC, ram_info
         CALLA   UC, table_info
+        IFDEF   HRT
+        CALLS   0Ah, hrt_load & 0FFFFh
+        CMP     R10, #0
+        JMPR    Z, ld_copied
+        ENDIF
 ld_copy:
         EXTP    R11, #1
         MOVB    RL4, [R12]
@@ -340,6 +370,7 @@ ld_copy:
         ADD     R13, #1
         SUB     R10, #1
         JMPR    NZ, ld_copy
+ld_copied:
         MOV     R4, #0
         EXTP    #3, #2
         MOV     [R3+4], R4

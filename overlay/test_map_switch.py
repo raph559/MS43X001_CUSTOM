@@ -1,5 +1,10 @@
-"""Layout tests need no donor, assembler or XDF."""
+"""Test the layout without fixtures. Set MS43_X001_BIN for full builds."""
+from pathlib import Path
+import os
 import struct
+import subprocess
+import sys
+import tempfile
 import unittest
 
 import build_overlay as builder
@@ -61,3 +66,75 @@ class LayoutTests(unittest.TestCase):
                 for site in table.sites:
                     self.assertNotIn(site, additions)
                     self.assertIn(site + 8, ordinary)
+
+
+@unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
+class SwitchBuildTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.source = self.root / "source.bin"
+        self.dest = self.root / "overlay.bin"
+        self.original = Path(os.environ["MS43_X001_BIN"]).read_bytes()
+        self.source.write_bytes(self.original)
+
+    def build(self, mode="pedal", version="0.4", *options):
+        command = [sys.executable, "-I", builder.__file__, self.source, "--version", version,
+                   "--out", self.dest, "--map-switch", mode, *options]
+        if os.getenv("MS43_ASL_DIR"):
+            command.extend(["--asl-dir", os.environ["MS43_ASL_DIR"]])
+        return subprocess.run(command, capture_output=True, text=True)
+
+    def test_build_preserves_donor_and_initialises_all_slots(self):
+        identities = {
+            "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
+        }
+        for mode, (code, identity) in identities.items():
+            with self.subTest(mode=mode):
+                result = self.build(mode)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                image = self.dest.read_bytes()
+                self.assertEqual(self.original, self.source.read_bytes())
+                self.assertEqual(builder.identity(image), identity)
+                for first, stop in ((0x70000, 0x71350), (0x71378, 0x71400), (0x721A0, 0x72FFC),
+                                    (0x73000, 0x73FE0), (0x73FE2, 0x80000)):
+                    self.assertEqual(image[first:stop], self.original[first:stop])
+                self.assertEqual(0x80000, len(image))
+                for start, stop in builder.NEVER:
+                    self.assertEqual(image[start:stop], self.original[start:stop])
+                self.assertTrue(builder.ms43_checksums.check(image))
+                self.assertEqual(image[0x4B544:0x4B54C], b"LTOV\x0b\x01\x5c\xb5")
+                self.assertEqual(image[0x4B550:0x4B554], struct.pack("<HH", 183, 0xC0DC))
+                self.assertEqual(image[0x4B554:0x4B55C], b"H4SW" + bytes([1, code, 0xb8, 0x9a]))
+                self.assertEqual(image[0x71470:0x71476], b"H4SW" + bytes([1, code]))
+                for site in [0x55474, 0x55498, 0x2D730, 0x2D8DC, 0x445A6, 0x444DE, 0x301FE]:
+                    self.assertEqual(image[site:site+2], b"\xda\x0a")
+                for site in [0x2C648, 0x3D402, 0x43726, 0x43746]:
+                    self.assertEqual(image[site:site+8], self.original[site:site+8])
+                    self.assertEqual(image[site+8:site+10], b"\xda\x0c")
+                for pos in (0x71480, 0x715C0):
+                    self.assertEqual(image[pos:pos+320], self.original[0x77315:0x77455])
+                for pos in (0x72194, 0x7219A):
+                    self.assertEqual(image[pos:pos+6], self.original[0x77C9B:0x77CA1])
+                for base in (0x71410, 0x71430):
+                    self.assertEqual(image[base:base+24], self.original[0x7132C:0x71344])
+                    self.assertEqual(image[base+24:base+32],
+                                     bytes(self.original[i] for i in [0x70BFD, 0x70BFF, 0x71344,
+                                           0x71346, 0x7132B, 0x7132A, 0x71343, 0x71345]))
+                self.assertNotEqual(image[0x2E5F0:0x2FCE4], self.original[0x2E5F0:0x2FCE4])
+                # FW04 has one existing ip_n_vim_tia__tia hook here.
+                self.assertEqual(image[0x2FCE4:0x2FEF0], self.original[0x2FCE4:0x2FEF0])
+                self.assertEqual(image[0x2FEF0:0x2FEF2], b"\xda\x0c")
+                self.assertEqual(image[0x2FEF4:0x30000], self.original[0x2FEF4:0x30000])
+
+    def test_requires_fw04_and_free_calibration(self):
+        for version in ("10.4", "10.5", "11"):
+            self.assertIn("requires --version 0.4", self.build("pedal", version).stderr)
+            self.assertFalse(self.dest.exists())
+        for address in (0x71400, 0x71410, 0x71470, 0x7219F):
+            data = bytearray(self.original)
+            data[address] = 0x42
+            self.source.write_bytes(data)
+            self.assertIn("need erased bytes", self.build().stderr)
+            self.assertFalse(self.dest.exists())

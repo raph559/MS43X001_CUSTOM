@@ -96,7 +96,19 @@ header: DB      "LTOV"                  ; the signature the app reads with DS2 c
         DW      data_end & 0FFFFh
         DW      N_TABLES
         DW      MAGIC
-
+        IFDEF   HRT
+; HRT state is separate from both FW04 live pools. 041AB8..041AC5.
+HRT_SLOT        EQU     09AB8h          ; aligned A500, A501, A502
+HRT_BUSY        EQU     09ABAh          ; 6D handler owns the overlay
+HRT_MENU        EQU     09ABCh          ; 0 idle, 1 wait release, 2 select, 3 wait lift
+HRT_PENDING     EQU     09ABEh
+HRT_HOLD        EQU     09AC0h
+HRT_TIME        EQU     09AC2h
+HRT_KEY         EQU     09AC4h
+        DB      "H4SW", 1
+        DB      1
+        DW      HRT_SLOT
+        ENDIF
 code_start:
 
         INCLUDE "live_overlay_map_stubs.inc"
@@ -188,4 +200,10 @@ data_end:
         ENDIF
 
         INCLUDE "live_overlay_v04_patches.inc"
+        IFDEF   HRT
+        ORG     0AE5F0h
+        INCLUDE "hrt_switch.inc"
+        INCLUDE "hrt_overlay.inc"
+        INCLUDE "hrt_readers.inc"       ; generated in temporary build directory
+        ENDIF
         ENDIF
