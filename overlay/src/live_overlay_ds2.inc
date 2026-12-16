@@ -144,6 +144,24 @@ h_free:
         JMPA    NZ, bad_len
         JMPA    UC, sub_free
 h_revert:
+        IFDEF   HRT_BENCH
+        CMP     R5, #13
+        JMPR    NZ, h_regular
+        CMP     R4, #6
+        JMPA    NZ, bad_len
+        CALLS   0Ah, hrt_bench_select & 0FFFFh
+        CMP     R4, #0
+        JMPA    NZ, refuse_on
+        ; The change invalidated this session. Echo the selected slot.
+        MOVB    RL4, REQ_ARG
+        MOVB    REP_DATA, RL4
+        MOVB    RL4, #0A0h
+        MOVB    REP_STATUS, RL4
+        MOVB    RL4, #5
+        MOVB    REP_LEN, RL4
+        JMPA    UC, h_exit
+h_regular:
+        ENDIF
         CMP     R5, #8
         JMPA    NZ, bad_sub
         CMP     R4, #5

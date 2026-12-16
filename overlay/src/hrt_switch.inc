@@ -164,3 +164,36 @@ ht_empty:
 ht_refuse:
         MOV     R4, #1
         RET
+
+        IFDEF   HRT_BENCH
+; Isolated fixture only. This entry is absent from both ordinary variants.
+; A valid session and revision were checked by the 6D handler. Nothing
+; persists in flash. Reject concurrent menu activity, movement and RPM.
+hrt_bench_select:
+        PUSH    0FF10h
+        BCLR    0FF10h.11
+        MOV     R4, HRT_MENU
+        CMP     R4, #0
+        JMPR    NZ, hb_bad
+        MOVBZ   R4, F_STATE
+        CMP     R4, #2
+        JMPR    Z, hb_bad
+        MOV     R4, 0E0E4h
+        CMP     R4, #0
+        JMPR    NZ, hb_bad
+        MOVBZ   R4, 0807Fh
+        CMP     R4, #2
+        JMPR    UGE, hb_bad
+        MOVBZ   R4, 0847Fh
+        CMP     R4, #0
+        JMPR    NZ, hb_bad
+        MOVBZ   R5, REQ_ARG
+        ADD     R5, #0A4FFh
+        CALLA   UC, ht_change
+        POP     0FF10h
+        RETS
+hb_bad:
+        MOV     R4, #1
+        POP     0FF10h
+        RETS
+        ENDIF

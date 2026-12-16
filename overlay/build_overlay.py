@@ -145,7 +145,7 @@ def records_for(args, defines):
                 shutil.copyfile(path, Path(work) / path.name)
         generated = Path(work) / "hrt_readers.inc"
         generated.write_text("\n".join(map_switch.readers()) + "\n", encoding="ascii")
-        variants = "HRT_" + args.map_switch.upper()
+        variants = "HRT_LIVE,HRT_BENCH" if args.bench_select else "HRT_" + args.map_switch.upper()
         defines = ["-D", defines[1] + ",HRT," + variants]
         return list(read_ihex(assemble(args.asl_dir, args.wsl, defines, str(Path(work) / Path(SOURCE).name))))
 
@@ -158,7 +158,13 @@ def main():
     parser.add_argument("--asl-dir", help="the folder with asl and p2hex (native, or a WSL path)")
     parser.add_argument("--wsl", default="Ubuntu-24.04", help="the WSL distribution to run AS in, when it is not native")
     parser.add_argument("--map-switch", choices=("pedal", "live"), help="enable three-slot HRT map switching on firmware 0.4")
+    parser.add_argument("--bench-select", action="store_true",
+                        help="isolated bench only, adds a stopped-engine selector to --map-switch live")
     args = parser.parse_args()
+    if args.bench_select:
+        if args.map_switch != "live":
+            fail("--bench-select requires --map-switch live")
+        args.map_switch = "bench"
     if args.map_switch and args.version != "0.4":
         fail("--map-switch requires --version 0.4")
 

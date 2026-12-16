@@ -106,10 +106,14 @@ HRT_HOLD        EQU     09AC0h
 HRT_TIME        EQU     09AC2h
 HRT_KEY         EQU     09AC4h
         DB      "H4SW", 1
+        IFDEF   HRT_BENCH
+        DB      082h                    ; isolated bench build, includes 6D/0D
+        ELSE
         IFDEF   HRT_LIVE
         DB      2
         ELSE
         DB      1
+        ENDIF
         ENDIF
         DW      HRT_SLOT
         ENDIF

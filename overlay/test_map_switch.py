@@ -139,3 +139,17 @@ class SwitchBuildTests(unittest.TestCase):
             self.source.write_bytes(data)
             self.assertIn("need erased bytes", self.build().stderr)
             self.assertFalse(self.dest.exists())
+
+    def test_bench_selector_is_opt_in_and_marked_separately(self):
+        for version, mode in (("11", "live"), ("0.4", "pedal")):
+            failed = self.build(mode, version, "--bench-select")
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertFalse(self.dest.exists())
+        result = self.build("live", "0.4", "--bench-select")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        image = self.dest.read_bytes()
+        self.assertEqual(builder.identity(image),
+                         "6bde164901d507de419f6d75103533e35888c3534db2cf02a9594052d3e4daac")
+        for address in (0x4B554, 0x71470):
+            self.assertEqual(image[address:address+8], b"H4SW\x01\x82\xb8\x9a")
+        self.assertTrue(builder.ms43_checksums.check(image))
