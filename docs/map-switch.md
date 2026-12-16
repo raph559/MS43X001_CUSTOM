@@ -7,9 +7,10 @@ remaining calibration stay shared. Selecting a slot changes which values the ECU
 flash. The selection is held in RAM.
 
 > [!WARNING]
-> Experimental. Only the bench variant has run on a physical, isolated MS43. The pedal and wheel
-> inputs have been exercised in the emulator. Vehicle behaviour, real engine operation and switching
-> under load remain unverified. Keep the diagnostic selector on an isolated bench only.
+> Experimental. Only `--map-switch live --bench-select` has run on a physical MS43. An ESP32
+> simulated the steering-wheel buttons at 0 RPM. Pedal switching and wheel switching with RPM have
+> only run in the emulator. Engine and vehicle behaviour remain unverified. Keep the diagnostic
+> selector on an isolated bench only.
 
 ## Build from the repository root
 
@@ -97,10 +98,28 @@ The direct calls give the banks distinct values in emulator memory and check rea
 precedence, watches and refusal paths. Whole-image runs exercise pedal inputs at key-on and decoded
 wheel pulses at zero and 1,000 RPM in both directions, including cruise cancellation.
 
-On an isolated 8 KiB B25 bench unit, the diagnostic selector changed slots 1 → 2 → 3 → 1. Independent
-RAM reads confirmed each change. At about 1,000 simulated RPM, one ignition byte in slot 2 changed
+### Physical bench results
+
+Both tests used one isolated 8 KiB M54B25 MS43 running the bench build
+(`d2ead922a89752d3fe7229299b77a4b97b38444fc02c22d6604380fdbcbd8883`).
+The three profiles were identical. Only the emulator exercised differing values across banks.
+
+**Steering-wheel input at 0 RPM.** On 16 December 2026 an ESP32 sent simulated button pulses to
+X60004 pin 27. With cruise off, three `NEXT` commands selected **1 → 2 → 3 → 1** and three `PREV`
+commands selected **1 → 3 → 2 → 1**. Independent RAM reads confirmed all six previews and selections.
+K-line carried only 893 reads and three status requests. The diagnostic selector was never invoked
+during this test. The final check showed slot 1, the menu closed, no session and 1,264 bytes free.
+
+Starting the signal after power-up left the decoded button at 0 with P1567 present on this unit.
+Sending neutral frames through a full DME power cycle produced the released value 7. The wheel
+fault records were clear while neutral frames were still running. See the
+[circuit and startup procedure](https://github.com/IvanFogel/ms43-esp32-crank-sim/blob/ffdd9a150084e1b17b8d302896634d7132b168d8/docs/wheel-input.md)
+and [six recorded changes](https://github.com/IvanFogel/ms43-esp32-crank-sim/blob/ffdd9a150084e1b17b8d302896634d7132b168d8/docs/wheel-results.csv).
+No factory steering wheel, running engine or vehicle was tested.
+
+**Separate diagnostic test.** The bench selector changed slots 1 → 2 → 3 → 1. Independent RAM
+reads confirmed each change. At about 1,000 simulated RPM, one ignition byte in slot 2 changed
 from 74 to 73 and back to 74. Reads of the full 320-byte table confirmed that flash stayed unchanged.
-The three bench profiles were identical. Only the emulator exercised differing values across banks.
 
 ## Credits
 
