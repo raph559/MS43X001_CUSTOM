@@ -4,7 +4,8 @@
 
 Accepts a supported, unpatched 512 KiB MS43X001 image. Changes only the overlay
 block, checked hook sites, checksum words, optional Fun defaults, and (for 0.4)
-relocated CRC-32 tables in verified blank flash. Other calibration bytes must
+relocated CRC-32 tables in verified blank flash. Optional --map-switch uses
+additional erased program and calibration space. Other calibration bytes must
 remain unchanged. Writes a separate file and never flashes the ECU.
 
 Build requirements and options: overlay/README.md.
@@ -17,6 +18,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -81,23 +84,23 @@ def wsl_path(path):
     return "/mnt/%s%s" % (path[0].lower(), path[2:])
 
 
-def assemble(asl_dir, distro, defines):
-    base = os.path.splitext(SOURCE)[0]
+def assemble(asl_dir, distro, defines, source=SOURCE):
+    base = os.path.splitext(source)[0]
     asl = shutil.which("asl", path=asl_dir) if asl_dir else shutil.which("asl")
     if asl:
         p2hex = shutil.which("p2hex", path=os.path.dirname(asl))
         if not p2hex:
             fail("found %s but no p2hex next to it" % asl)
-        steps = [[asl, *defines, "-q", "-L", "-olist", base + ".lst", SOURCE],
+        steps = [[asl, *defines, "-q", "-L", "-olist", base + ".lst", source],
                  [p2hex, "-q", "-F", "Intel32", "-l", "32", base + ".p", base + ".hex"]]
         for step in steps:
-            result = subprocess.run(step, cwd=os.path.dirname(SOURCE), capture_output=True, text=True)
+            result = subprocess.run(step, cwd=os.path.dirname(source), capture_output=True, text=True)
             if result.returncode:
                 break
     else:
         tools = (asl_dir.rstrip("/") + "/") if asl_dir else ""
         command = ("set -e; cd \"$(dirname '{a}')\"; {t}asl {defines} -q -L -olist '{b}.lst' '{a}'; "
-                   "{t}p2hex -q -F Intel32 -l 32 '{b}.p' '{b}.hex'").format(a=wsl_path(SOURCE), b=wsl_path(base), t=tools, defines=" ".join(defines))
+                   "{t}p2hex -q -F Intel32 -l 32 '{b}.p' '{b}.hex'").format(a=wsl_path(source), b=wsl_path(base), t=tools, defines=" ".join(defines))
         try:
             result = subprocess.run(["wsl.exe", "-d", distro, "--exec", "bash", "-lc", command],
                                     capture_output=True, text=True)
@@ -114,6 +117,39 @@ def assemble(asl_dir, distro, defines):
     return base + ".hex"
 
 
+def hook_sites(version, *, map_switch=False):
+    """Match the checked-in write list independently of generated assembly."""
+    sites = {}
+    with open(WRITE_LIST, encoding="utf-8") as file:
+        rows = json.load(file)
+    for row in rows:
+        versions = row.get("version", version)
+        if isinstance(versions, str):
+            versions = [versions]
+        if version not in versions or (row.get("map_switch") and not map_switch):
+            continue
+        offset = int(row["offset"], 16)
+        if offset in sites:
+            fail("duplicate hook at 0x%05X" % offset)
+        sites[offset] = row
+    return sites
+
+
+def records_for(args, defines):
+    if not args.map_switch:
+        return list(read_ihex(assemble(args.asl_dir, args.wsl, defines)))
+    import map_switch
+    with tempfile.TemporaryDirectory() as work:
+        for path in Path(SOURCE).parent.iterdir():
+            if path.suffix in (".inc", ".asm"):
+                shutil.copyfile(path, Path(work) / path.name)
+        generated = Path(work) / "hrt_readers.inc"
+        generated.write_text("\n".join(map_switch.readers()) + "\n", encoding="ascii")
+        variants = "HRT_LIVE,HRT_BENCH" if args.bench_select else "HRT_" + args.map_switch.upper()
+        defines = ["-D", defines[1] + ",HRT," + variants]
+        return list(read_ihex(assemble(args.asl_dir, args.wsl, defines, str(Path(work) / Path(SOURCE).name))))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("bin", help="your MS43X001 bin (only read)")
@@ -121,7 +157,22 @@ def main():
     parser.add_argument("--out", help="output bin (defaults to a versioned copy next to the input)")
     parser.add_argument("--asl-dir", help="the folder with asl and p2hex (native, or a WSL path)")
     parser.add_argument("--wsl", default="Ubuntu-24.04", help="the WSL distribution to run AS in, when it is not native")
+    parser.add_argument("--map-switch", choices=("pedal", "live"), help="enable three-slot HRT map switching on firmware 0.4")
+    parser.add_argument("--bench-select", action="store_true",
+                        help="isolated bench only, adds a stopped-engine selector to --map-switch live")
+    parser.add_argument("--xdf", metavar="BASE.xdf", help="generate a matching HRT XDF from this MS43X001 512K XDF")
+    parser.add_argument("--xdf-out", metavar="OUT.xdf", help="write the XDF here instead of beside the new bin")
     args = parser.parse_args()
+    if args.xdf_out and not args.xdf:
+        fail("--xdf-out requires --xdf")
+    if args.xdf and not args.map_switch:
+        fail("--xdf requires --map-switch")
+    if args.bench_select:
+        if args.map_switch != "live":
+            fail("--bench-select requires --map-switch live")
+        args.map_switch = "bench"
+    if args.map_switch and args.version != "0.4":
+        fail("--map-switch requires --version 0.4")
 
     source = open(args.bin, "rb").read()
     if len(source) != SIZE:
@@ -142,29 +193,54 @@ def main():
         fail("unexpected VE pointer vector")
     if args.version == "0.4" and source[crc_start:crc_start+crc_size] != b"\xff" * crc_size:
         fail("firmware 0.4 CRC tables need erased bytes at 0x2DD70..0x2E5EF")
-    out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + ".bin"
+    suffix = ""
+    if args.map_switch:
+        import map_switch
+        suffix = "-hrt-" + args.map_switch
+        for first, stop in (map_switch.CAL, map_switch.CODE):
+            if source[first:stop] != b"\xff" * (stop - first):
+                fail("map switch banks need erased bytes at 0x%05X..0x%05X" % (first, stop - 1))
+        allowed.append((map_switch.CAL[0], map_switch.CAL[1] - map_switch.CAL[0]))
+    out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + suffix + ".bin"
     if os.path.exists(out) and os.path.samefile(out, args.bin):
         fail("--out must not be your bin")
+    if args.xdf:
+        import map_switch_xdf
+        dest = Path(args.xdf_out) if args.xdf_out else Path(out).with_suffix(".xdf")
+        files = [Path(args.bin), Path(args.xdf), Path(out), dest]
+        for i, current in enumerate(files):
+            for other in files[:i]:
+                if current.resolve() == other.resolve() or (current.exists() and other.exists() and current.samefile(other)):
+                    fail("bin and XDF inputs and outputs must all be separate files")
+        if dest.suffix.lower() != ".xdf":
+            fail("--xdf-out must name an .xdf file")
+        try:
+            definition = map_switch_xdf.create(args.xdf, args.map_switch)
+        except (ValueError, OSError) as exc:
+            fail(str(exc))
     print("program: %s" % SUPPORTED[program])
 
-    def site_matches(row):
-        version = row.get("version", args.version)
-        return args.version in version if isinstance(version, list) else version == args.version
-
-    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST)) if site_matches(row)}
-    records = [(address & 0x7FFFF, bytes(data)) for address, data in read_ihex(assemble(args.asl_dir, args.wsl, defines))]
+    sites = hook_sites(args.version, map_switch=bool(args.map_switch))
+    records = [(address & 0x7FFFF, bytes(data)) for address, data in records_for(args, defines)]
     image = bytearray(source)
     written = set()
     defaults = set()
     crc_tables_written = set()
+    switch_written = set()
+    occupied = set()
     for offset, data in records:
         end = offset + len(data)
+        if not occupied.isdisjoint(range(offset, end)):
+            fail("overlapping assembly records at 0x%05X" % offset)
+        occupied.update(range(offset, end))
         if any(offset < stop and end > start for start, stop in NEVER):
             fail("a record writes file 0x%05X-0x%05X: the boot block, a tag or the signature" % (offset, end - 1))
         if args.version != "10.4" and start <= offset and end <= start + size:
             defaults.update(range(offset, end))
         elif args.version == "0.4" and crc_start <= offset and end <= crc_start + crc_size:
             crc_tables_written.update(range(offset, end))
+        elif args.map_switch and map_switch.CODE[0] <= offset and end <= map_switch.CODE[1]:
+            switch_written.update(range(offset, end))
         elif BLOCK[0] <= offset and end <= BLOCK[1]:
             if any(b != 0xFF for b in source[offset:end]):
                 fail("the free block is not erased at 0x%05X-0x%05X" % (offset, end - 1))
@@ -197,6 +273,15 @@ def main():
     if crc_end != 0x0C0000 + data_end - 1:
         fail("the program CRC range ends at %06X, not at the overlay's last byte" % crc_end)
 
+    if args.map_switch:
+        if not switch_written or switch_written != set(range(map_switch.CODE[0], max(switch_written) + 1)):
+            fail("missing or discontinuous switch code")
+        if image[0x4B554:0x4B55C] != map_switch.marker(args.map_switch) or code_start != 0xB55C:
+            fail("missing HRT extension header")
+        map_switch.initialise(image, args.map_switch)
+        print("HRT %s: %d bytes in 0A, %d bytes free, 18 maps and 24 constants per slot" %
+              (args.map_switch, len(switch_written), map_switch.CODE[1] - max(switch_written) - 1))
+
     ms43_checksums.fix(image)
     print("checksums:")
     if not ms43_checksums.check(image):
@@ -206,12 +291,16 @@ def main():
     if changed:
         fail("the calibration changed at 0x%05X: refusing" % changed[0])
 
-    open(out, "wb").write(image)
+    if args.xdf:
+        dest.write_bytes(definition)
+        print("wrote %s" % dest)
+    Path(out).write_bytes(image)
     print("overlay protocol %d.%d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
           % (version & 255, version >> 8, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
     label = "Firmware 0.4" if args.version == "0.4" else "V" + args.version
-    print("%s: calibration preserved except checksum words%s" %
-          (label, " and 40 bytes of Fun defaults" if defaults else ""))
+    print("%s: calibration preserved except checksum words%s%s" %
+          (label, " and 40 bytes of Fun defaults" if defaults else "",
+           " and HRT banks/settings 0x71400..0x7219F" if args.map_switch else ""))
     print("wrote %s" % out)
     print("program identity %s" % identity(image))
     return 0

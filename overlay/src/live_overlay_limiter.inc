@@ -13,7 +13,11 @@ hi_loop:
         ADD     R13, #1
         SUB     R10, #1
         JMPR    NZ, hi_loop
+        IFDEF   HRT
+        CALLS   0Ah, hrt_read_0 & 0FFFFh
+        ELSE
         MOVB    RL4, 0BFFh
+        ENDIF
         EXTP    #10h, #1
         MOVB    W_HARD+6, RL4
         MOVBZ   R4, 131Eh
@@ -63,7 +67,11 @@ hard_hysteresis:
         MOVBZ   R13, W_HARD+6
         JMPR    UC, hh_done
 hh_flash:
+        IFDEF   HRT
+        CALLS   0Ah, hrt_read_1 & 0FFFFh
+        ELSE
         MOVBZ   R13, 0BFFh
+        ENDIF
 hh_done:
         MOV     R4, [R0+]
         MOV     R13, R13

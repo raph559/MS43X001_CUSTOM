@@ -1,0 +1,82 @@
+; Keep catalogue addresses canonical. Translate ROM addresses only when the
+; reader or a DS2 copy needs them, leaving FW04 RAM precedence unchanged.
+; R4 <- active slot 1..3. An uninitialised or invalid slot always means 1.
+hrt_current:
+        EXTP    #10h, #1
+        MOV     R4, HRT_SLOT
+        SUB     R4, #0A500h
+        CMP     R4, #2
+        JMPR    ULE, hrt_current_ok
+        MOV     R4, #0
+hrt_current_ok:
+        ADD     R4, #1
+        RETS
+
+; R3 is a 1C:132C..1343 byte offset. R5 scratch. Shared LC and RAL fields
+; stay in their stock location. 1343 is the read-only neighbour in group 126.
+hrt_group:
+        CMP     R3, #132Ch
+        JMPR    Z, hg_lookup
+        CMP     R3, #132Fh
+        JMPR    ULT, hg_return
+        CMP     R3, #133Bh
+        JMPR    ULE, hg_lookup
+        CMP     R3, #133Fh
+        JMPR    ULT, hg_return
+        CMP     R3, #1340h
+        JMPR    UGT, hg_return
+hg_lookup:
+        EXTP    #10h, #1
+        MOV     R5, HRT_SLOT
+        CMP     R5, #0A501h
+        JMPR    Z, hg_second
+        CMP     R5, #0A502h
+        JMPR    NZ, hg_return
+        ADD     R3, #20h
+hg_second:
+        ADD     R3, #(1410h-132Ch)
+hg_return:
+        RETS
+
+; DS2 load: R2 row, R11:R12 source, R14:R13 target. Only group loads
+; need per-byte selection. Return zero length for those already copied.
+hrt_load:
+        CMP     R2, #124
+        JMPR    ULT, hld_map
+        CMP     R2, #126
+        JMPR    UGT, hld_map
+        MOV     [-R0], R3
+hld_byte:
+        MOV     R3, R12
+        CALLS   0Ah, hrt_group & 0FFFFh
+        EXTP    R11, #1
+        MOVB    RL4, [R3]
+        EXTP    R14, #1
+        MOVB    [R13], RL4
+        ADD     R12, #1
+        ADD     R13, #1
+        SUB     R10, #1
+        JMPR    NZ, hld_byte
+        MOV     R3, [R0+]
+        RETS
+hld_map:
+        MOV     [-R0], R13
+        MOV     R13, R11
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        MOV     R11, R13
+        MOV     R13, [R0+]
+        RETS
+
+; Watch keeps the canonical catalogue index and an alias for the active RAM
+; address. Compare unmodified reader inputs against the selected ROM copy.
+hrt_watch:
+        MOV     [-R0], R12
+        MOV     [-R0], R13
+        MOV     R12, R5
+        MOV     R13, R4
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        MOV     R4, R13
+        MOV     R5, R12
+        MOV     R13, [R0+]
+        MOV     R12, [R0+]
+        RETS

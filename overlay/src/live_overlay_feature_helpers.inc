@@ -75,6 +75,9 @@ fa_flash_x001:
         SHL     R3, #3
         ADD     R3, #132Ch
         ADD     R3, R5
+        IFDEF   HRT
+        CALLS   0Ah, hrt_group & 0FFFFh
+        ENDIF
         MOV     R4, #1Ch
         RET
 

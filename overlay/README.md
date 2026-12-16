@@ -39,7 +39,11 @@ it. V10.4 is the default. Use a fresh, unpatched input for each version.
 - Firmware 0.4 adds 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
   and 4 dev-CAN fences), reserves IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and places its
   2,176 B CRC-32 tables in erased flash at `0x2DD70..0x2E5EF` (`0A:DD70`).
-- Apart from those settings and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
+- With `--version 0.4 --map-switch pedal` or `--version 0.4 --map-switch live` the builder also checks
+  21 hook sites and reserves erased space at `0x2E5F0..0x2FCE3` for code and `0x71400..0x7219F` for
+  settings and two additional banks. See [Three-slot map switching](../docs/map-switch.md) for the
+  bench-only flag, optional XDF generation and client requirements.
+- Apart from those settings, optional banks and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
   The builder rejects unexpected writes and protects the boot block, validity tags and programming signature.
 
 V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Firmware 0.4 expands live RAM to
@@ -68,14 +72,17 @@ python -I build_overlay.py YOUR.bin --version 0.4
 - The build prints the result's program identity (SHA-256 of the program code, excluding calibration).
   Include the version and identity when reporting a problem.
 
-Flash the result with MS4X Flasher, as any bin. Then open it in MS43 Tuner: the Live tuning and Fun tabs
-find the overlay on the ECU and in the bin.
+For standard builds, flash the result with MS4X Flasher. The Live tuning and Fun tabs in MS43 Tuner
+find the overlay on the ECU and in the bin. The switch extension requires a slot-aware client for
+live edits across slots.
 
 ## Verification
 
 Run `python -m unittest discover -s overlay -v` from the repository root. Set `MS43_X001_BIN` to an
-unpatched, supported donor and optionally `MS43_ASL_DIR` to the assembler directory to exercise all three
-builds. Tests use temporary copies. To run the VE tests on the result, see
+unpatched, supported donor and optionally `MS43_ASL_DIR` to the assembler directory to exercise all four
+standard builds and three switch variants. Set `MS43_X001_XDF` for the definition test. Tests use
+temporary copies. The [switch tests](../docs/map-switch.md#reproduce-the-checks) exercise the assembled
+firmware. To run the VE tests on the result, see
 [MS43 Emulator](https://github.com/raph559/MS43_EMULATOR#build-and-test).
 
 ## The source
@@ -109,6 +116,10 @@ lines fixes every address, so moving one changes the bin.
 | [`live_overlay_v04_ve.inc`](src/live_overlay_v04_ve.inc) | Firmware 0.4 16-bit VE lookup with 4-tier sparse zones |
 | [`live_overlay_hooks.inc`](src/live_overlay_hooks.inc) | Every other patched site in the firmware |
 | [`live_overlay_v04_patches.inc`](src/live_overlay_v04_patches.inc) | Firmware 0.4 RAM relocations and second-CAN fence sites |
+
+The optional switch uses [map_switch.py](map_switch.py) to generate `hrt_readers.inc` in a temporary
+directory. [hrt_switch.inc](src/hrt_switch.inc) handles menu state and [hrt_overlay.inc](src/hrt_overlay.inc)
+selects the flash data for the overlay. See the [HRT Performance notice](LICENSE-HRT.txt).
 
 The files marked generated come from scripts in the author's lab; the rest is edited by hand.
 

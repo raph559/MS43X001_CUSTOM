@@ -6,6 +6,9 @@ e_map0:
         CMP     R13, #001Dh
         JMPA    NZ, to_reader
         MOV     R2, #0
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map1:
         CMP     R12, #35D4h
@@ -20,6 +23,9 @@ e_map2:
         CMP     R13, #001Fh
         JMPA    NZ, to_reader
         MOV     R2, #2
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map3:
         CMP     R12, #2390h
@@ -104,6 +110,9 @@ e_map14:
         CMP     R13, #001Dh
         JMPA    NZ, to_reader
         MOV     R2, #14
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map15:
         CMP     R12, #236Ch
@@ -111,6 +120,9 @@ e_map15:
         CMP     R13, #001Dh
         JMPA    NZ, to_reader
         MOV     R2, #15
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map16:
         CMP     R12, #27AAh
@@ -314,6 +326,9 @@ e_map44:
         CMP     R13, #001Dh
         JMPA    NZ, to_reader
         MOV     R2, #44
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map45:
         CMP     R12, #35F8h
@@ -769,6 +784,9 @@ e_map109:
         CMP     R13, #001Fh
         JMPA    NZ, to_reader
         MOV     R2, #109
+        IFDEF   HRT
+        CALLS   0Ah, hrt_by_index & 0FFFFh
+        ENDIF
         JMPA    UC, subst
 e_map110:
         CMP     R12, #181Ch
