@@ -5,3 +5,7 @@ src/*.hex
 *.bin
 *.xdf
 __pycache__/
+
+# Optional emulator tests
+simulation/bin/
+simulation/obj/
