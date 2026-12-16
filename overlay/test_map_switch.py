@@ -89,6 +89,7 @@ class SwitchBuildTests(unittest.TestCase):
     def test_build_preserves_donor_and_initialises_all_slots(self):
         identities = {
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
+            "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
         for mode, (code, identity) in identities.items():
             with self.subTest(mode=mode):

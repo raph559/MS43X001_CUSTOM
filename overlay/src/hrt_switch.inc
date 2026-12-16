@@ -14,7 +14,11 @@ hrt_tick:
         MOV     HRT_SLOT, R4
         JMPA    UC, ht_clear
 ht_valid:
+        IFDEF   HRT_LIVE
+        INCLUDE "hrt_live.inc"
+        ELSE
         INCLUDE "hrt_pedal.inc"
+        ENDIF
 
 ; Changes to the pending slot only affect the preview.
 ht_next:
@@ -24,6 +28,14 @@ ht_next:
         JMPR    ULE, ht_put
         MOV     R4, #0A500h
         JMPR    UC, ht_put
+        IFDEF   HRT_LIVE
+ht_previous:
+        MOV     R4, HRT_PENDING
+        SUB     R4, #1
+        CMP     R4, #0A500h
+        JMPR    UGE, ht_put
+        MOV     R4, #0A502h
+        ENDIF
 ht_put:
         MOV     HRT_PENDING, R4
         JMPA    UC, ht_refresh
@@ -36,7 +48,11 @@ ht_refresh:
         MOV     R4, #0
         MOV     HRT_HOLD, R4
         MOV     HRT_KEY, R4
+        IFDEF   HRT_LIVE
+        MOV     R4, 146Eh
+        ELSE
         MOV     R4, 1402h
+        ENDIF
         MOV     HRT_TIME, R4
         JMPA    UC, ht_done
 

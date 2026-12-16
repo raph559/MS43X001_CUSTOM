@@ -157,7 +157,7 @@ def main():
     parser.add_argument("--out", help="output bin (defaults to a versioned copy next to the input)")
     parser.add_argument("--asl-dir", help="the folder with asl and p2hex (native, or a WSL path)")
     parser.add_argument("--wsl", default="Ubuntu-24.04", help="the WSL distribution to run AS in, when it is not native")
-    parser.add_argument("--map-switch", choices=("pedal",), help="enable three-slot HRT map switching on firmware 0.4")
+    parser.add_argument("--map-switch", choices=("pedal", "live"), help="enable three-slot HRT map switching on firmware 0.4")
     args = parser.parse_args()
     if args.map_switch and args.version != "0.4":
         fail("--map-switch requires --version 0.4")
