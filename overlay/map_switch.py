@@ -58,6 +58,19 @@ TABLES = (
     Table("n_min_accin_puc", 0x77C9B, 6, (0x43806,), None),
 )
 
+# Original one-byte calibration read, instruction and original call site.
+DIRECT = (
+    (0x70BFD, "MOVB RL3", 0x301FE),
+    (0x70BFD, "MOVB RL5", 0x58CEA),
+    (0x71344, "MOVBZ R13", 0x444E2),
+    (0x71346, "MOVBZ R13", 0x444D0),
+    (0x7132B, "MOVBZ R13", 0x445F6),
+    (0x7132A, "MOVBZ R12", 0x445F2),
+    (0x71343, "MOVBZ R12", 0x444DE),
+    (0x71345, "MOVBZ R12", 0x444CC),
+)
+
+
 def layout():
     """Interleaved pairs of full, unscaled HRT tables. Slot 1 is the donor."""
     position = 0x71480
@@ -88,3 +101,87 @@ def initialise(image, mode):
     for table, (origin, two, three) in layout():
         for position in (two, three):
             image[position:position + table.size] = image[origin:origin + table.size]
+
+
+def hooks():
+    """Only add a pointer hook where FW 0.4 does not own the reader."""
+    yield 0x55474, "hrt_tick", 4
+    yield 0x55498, "hrt_tacho", 4
+    for table in TABLES:
+        if table.row is None:
+            for site in table.sites:
+                yield site, "hrt_" + table.name, 8
+    for _, _, site in DIRECT:
+        yield site, f"hrt_read_{site:X}", 4
+
+
+def _select(name, addresses, register, load):
+    """Emit a small three-way reader. Invalid slot words always select stock."""
+    yield name + ":"
+    yield "        PUSH    0FF10h"
+    yield "        EXTP    #10h, #1"
+    yield f"        MOV     {register}, HRT_SLOT"
+    for index in (1, 2):
+        yield f"        CMP     {register}, #0A50{index}h"
+        yield f"        JMPR    Z, {name}_{index + 1}"
+    for i, address in enumerate(addresses):
+        if i:
+            yield f"{name}_{i + 1}:"
+        yield "        POP     0FF10h"
+        yield from load(address)
+        yield "        RETS"
+
+
+def _pointer(address):
+    page, off = divmod(address, 0x4000)
+    yield f"        MOV     R12, #0{off:04X}h"
+    yield f"        MOV     R13, #0{page:02X}h"
+
+
+def _read_byte(instruction, address):
+    # For MOVB preserve the unused high byte of the destination register.
+    if instruction.startswith("MOVB "):
+        yield "        MOV     R12, [R0+]"
+    yield f"        {instruction}, 0{address & 0x3FFF:04X}h"
+
+
+def readers():
+    """One definition for ROM pointers, firmware stubs, DS2 load and watch."""
+    yield "hrt_by_index:"
+    for table in TABLES:
+        if table.row is not None:
+            yield f"        CMP     R2, #{table.row}"
+            yield f"        JMPA    Z, hrt_{table.name}"
+    yield "        RETS"
+    for table, addresses in layout():
+        name = "hrt_" + table.name
+        if table.row in (127, 129):
+            # The word stubs can also arrive with a RAM or non-catalogue pointer.
+            yield f"hrt_word{table.row}:"
+            yield f"        CMP     R12, #0{table.address & 0x3FFF:04X}h"
+            yield f"        JMPR    NZ, {name}_other"
+            yield f"        CMP     R13, #0{table.address >> 14:02X}h"
+            yield f"        JMPR    Z, {name}"
+            yield f"{name}_other:"
+            yield "        RETS"
+        yield from _select(name, addresses, "R12", _pointer)
+
+    slots = dict(constants())
+    for address, instruction, site in (*DIRECT, (0x70BFF, "MOVB RL4", 0), (0x70BFF, "MOVBZ R13", 1)):
+        name = f"hrt_read_{site:X}"
+        register = instruction.split()[1]
+        if instruction.startswith("MOVB "):
+            register = "R12"
+            yield name + ":"
+            yield "        MOV     [-R0], R12"
+            name += "_select"
+        yield from _select(name, slots[address], register, lambda pos: _read_byte(instruction, pos))
+    yield '        IF      $ > 0AFCE4h'
+    yield '        ERROR   "HRT integration exceeds blank program space"'
+    yield '        ENDIF'
+    for address, name, size in hooks():
+        yield f"        ORG     0{address + 0x80000:05X}h"
+        yield f"        CALLS   0Ah, {name} & 0FFFFh"
+        if size == 8:
+            yield "        NOP"
+            yield "        NOP"

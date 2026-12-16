@@ -114,6 +114,24 @@ def assemble(asl_dir, distro, defines):
     return base + ".hex"
 
 
+def hook_sites(version, *, map_switch=False):
+    """Match the checked-in write list independently of generated assembly."""
+    sites = {}
+    with open(WRITE_LIST, encoding="utf-8") as file:
+        rows = json.load(file)
+    for row in rows:
+        versions = row.get("version", version)
+        if isinstance(versions, str):
+            versions = [versions]
+        if version not in versions or (row.get("map_switch") and not map_switch):
+            continue
+        offset = int(row["offset"], 16)
+        if offset in sites:
+            fail("duplicate hook at 0x%05X" % offset)
+        sites[offset] = row
+    return sites
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("bin", help="your MS43X001 bin (only read)")
@@ -147,11 +165,7 @@ def main():
         fail("--out must not be your bin")
     print("program: %s" % SUPPORTED[program])
 
-    def site_matches(row):
-        version = row.get("version", args.version)
-        return args.version in version if isinstance(version, list) else version == args.version
-
-    sites = {int(row["offset"], 16): row for row in json.load(open(WRITE_LIST)) if site_matches(row)}
+    sites = hook_sites(args.version)
     records = [(address & 0x7FFFF, bytes(data)) for address, data in read_ihex(assemble(args.asl_dir, args.wsl, defines))]
     image = bytearray(source)
     written = set()

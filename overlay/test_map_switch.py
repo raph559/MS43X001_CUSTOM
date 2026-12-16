@@ -2,6 +2,7 @@
 import struct
 import unittest
 
+import build_overlay as builder
 import map_switch
 
 
@@ -41,3 +42,22 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(one, origin)
             self.assertEqual(image[two], image[one])
             self.assertEqual(image[three], image[one])
+
+    def test_only_opt_in_builds_add_the_listed_hooks(self):
+        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269)):
+            self.assertEqual(len(builder.hook_sites(version)), count)
+        ordinary = builder.hook_sites("0.4")
+        combined = builder.hook_sites("0.4", map_switch=True)
+        additions = combined.keys() - ordinary.keys()
+        hooks = list(map_switch.hooks())
+        self.assertEqual(len(additions), 21)
+        self.assertCountEqual(additions, [site for site, _, _ in hooks])
+        for site, name, size in hooks:
+            self.assertEqual(combined[site]["name"], name)
+            self.assertEqual(len(bytes.fromhex(combined[site]["original"])), size)
+        # Shared maps keep their FW 0.4 post-pointer calls.
+        for table in map_switch.TABLES:
+            if table.row is not None:
+                for site in table.sites:
+                    self.assertNotIn(site, additions)
+                    self.assertIn(site + 8, ordinary)
