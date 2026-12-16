@@ -3,4 +3,5 @@ src/*.lst
 src/*.p
 src/*.hex
 *.bin
+*.xdf
 __pycache__/

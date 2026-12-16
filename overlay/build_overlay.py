@@ -160,7 +160,13 @@ def main():
     parser.add_argument("--map-switch", choices=("pedal", "live"), help="enable three-slot HRT map switching on firmware 0.4")
     parser.add_argument("--bench-select", action="store_true",
                         help="isolated bench only, adds a stopped-engine selector to --map-switch live")
+    parser.add_argument("--xdf", metavar="BASE.xdf", help="generate a matching HRT XDF from this MS43X001 512K XDF")
+    parser.add_argument("--xdf-out", metavar="OUT.xdf", help="write the XDF here instead of beside the new bin")
     args = parser.parse_args()
+    if args.xdf_out and not args.xdf:
+        fail("--xdf-out requires --xdf")
+    if args.xdf and not args.map_switch:
+        fail("--xdf requires --map-switch")
     if args.bench_select:
         if args.map_switch != "live":
             fail("--bench-select requires --map-switch live")
@@ -198,6 +204,20 @@ def main():
     out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + suffix + ".bin"
     if os.path.exists(out) and os.path.samefile(out, args.bin):
         fail("--out must not be your bin")
+    if args.xdf:
+        import map_switch_xdf
+        dest = Path(args.xdf_out) if args.xdf_out else Path(out).with_suffix(".xdf")
+        files = [Path(args.bin), Path(args.xdf), Path(out), dest]
+        for i, current in enumerate(files):
+            for other in files[:i]:
+                if current.resolve() == other.resolve() or (current.exists() and other.exists() and current.samefile(other)):
+                    fail("bin and XDF inputs and outputs must all be separate files")
+        if dest.suffix.lower() != ".xdf":
+            fail("--xdf-out must name an .xdf file")
+        try:
+            definition = map_switch_xdf.create(args.xdf, args.map_switch)
+        except (ValueError, OSError) as exc:
+            fail(str(exc))
     print("program: %s" % SUPPORTED[program])
 
     sites = hook_sites(args.version, map_switch=bool(args.map_switch))
@@ -271,6 +291,9 @@ def main():
     if changed:
         fail("the calibration changed at 0x%05X: refusing" % changed[0])
 
+    if args.xdf:
+        dest.write_bytes(definition)
+        print("wrote %s" % dest)
     Path(out).write_bytes(image)
     print("overlay protocol %d.%d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
           % (version & 255, version >> 8, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))

@@ -9,6 +9,7 @@ import unittest
 
 import build_overlay as builder
 import map_switch
+import map_switch_xdf
 
 
 class LayoutTests(unittest.TestCase):
@@ -66,6 +67,21 @@ class LayoutTests(unittest.TestCase):
                 for site in table.sites:
                     self.assertNotIn(site, additions)
                     self.assertIn(site + 8, ordinary)
+
+
+class DefinitionTests(unittest.TestCase):
+    def test_refuses_overlap_from_flags_axes_and_constants(self):
+        header = ('<XDFFORMAT><XDFHEADER><deftitle>MS43X001</deftitle>'
+                  '<BASEOFFSET offset="0x70000"/><REGION size="0x80000"/></XDFHEADER>')
+        # Include a word starting just before the reserved range.
+        for item in ('<XDFFLAG><EMBEDDEDDATA mmedaddress="0x1400"/></XDFFLAG>',
+                     '<XDFTABLE><XDFAXIS id="x"><EMBEDDEDDATA mmedaddress="0x219F"/></XDFAXIS></XDFTABLE>',
+                     '<XDFCONSTANT><EMBEDDEDDATA mmedaddress="0x13FF" mmedelementsizebits="16"/></XDFCONSTANT>'):
+            with self.subTest(item=item), tempfile.TemporaryDirectory() as work:
+                source = Path(work) / "base.xdf"
+                source.write_text(header + item + "</XDFFORMAT>")
+                with self.assertRaisesRegex(ValueError, "already defines storage"):
+                    map_switch_xdf.create(source, "pedal")
 
 
 @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
@@ -153,3 +169,53 @@ class SwitchBuildTests(unittest.TestCase):
         for address in (0x4B554, 0x71470):
             self.assertEqual(image[address:address+8], b"H4SW\x01\x82\xb8\x9a")
         self.assertTrue(builder.ms43_checksums.check(image))
+
+    @unittest.skipUnless(os.getenv("MS43_X001_XDF"), "Set MS43_X001_XDF to the MS4X 512K definition")
+    def test_xdf_clones_are_addressed_and_keep_original_axes(self):
+        import xml.etree.ElementTree as ET
+        source = self.root / "base.xdf"
+        original = Path(os.environ["MS43_X001_XDF"]).read_bytes()
+        source.write_bytes(original)
+        result = self.build("live", "0.4", "--xdf", str(source))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(source.read_bytes(), original)
+        doc = ET.parse(self.dest.with_suffix(".xdf"))
+        locations = {}
+        for node in doc.getroot():
+            data = node.find("EMBEDDEDDATA") if node.tag == "XDFCONSTANT" else node.find("XDFAXIS[@id='z']/EMBEDDEDDATA")
+            if data is not None and "mmedaddress" in data.attrib:
+                locations.setdefault(int(data.attrib["mmedaddress"], 0) + 0x70000, []).append(node)
+
+        ids = set()
+        original_ids = {int(n.get("uniqueid"), 0) for n in ET.parse(source).getroot() if n.get("uniqueid")}
+        for _, (first, second, third) in [*map_switch.constants(), *map_switch.layout()]:
+            source, = locations[first]
+            for slot, pos in ((2, second), (3, third)):
+                copy, = locations[pos]
+                self.assertEqual(copy.findtext("title"), f"Slot {slot} - " + source.findtext("title"))
+                self.assertNotIn(int(copy.attrib["uniqueid"], 0), original_ids)
+                self.assertNotIn(copy.attrib["uniqueid"], ids)
+                ids.add(copy.attrib["uniqueid"])
+                for axis in ("x", "y"):
+                    path = "XDFAXIS[@id='%s']" % axis
+                    if source.find(path) is not None:
+                        self.assertEqual(ET.tostring(copy.find(path)), ET.tostring(source.find(path)))
+                self.assertEqual([n.get("equation") for n in source.iter("MATH")],
+                                 [n.get("equation") for n in copy.iter("MATH")])
+        self.assertEqual(len(ids), 84)
+        self.assertIn(0x7146C, locations)
+        lift, = locations[0x7146A]
+        self.assertEqual(lift.find("MATH").get("equation"), "0.46875*X")
+        self.assertEqual(lift.findtext("units"), "%")
+        self.assertNotIn(0x71400, locations)
+
+    def test_bad_definition_or_alias_never_writes_the_bin(self):
+        base = self.root / "bad.xdf"
+        base.write_text('<XDFFORMAT version="1.80"><XDFHEADER /></XDFFORMAT>')
+        for options in (("--xdf", str(base)), ("--xdf", str(base), "--xdf-out", str(base)),
+                        ("--xdf", str(base), "--xdf-out", str(self.source))):
+            failed = self.build("live", "0.4", *options)
+            error = "separate files" if "--xdf-out" in options else "use the MS4X"
+            self.assertIn(error, failed.stderr)
+            self.assertFalse(self.dest.exists())
+            self.assertEqual(self.original, self.source.read_bytes())
