@@ -37,6 +37,9 @@ For multi-size VE zones and 1,264 B live RAM, pair **MS43 Tuner v0.4.0** with `-
 
 Firmware `0.4` has been validated in the emulator as well as my car and a physical 8 KiB bench MS43; wider vehicle validation is still pending. Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
 
+Firmware `0.4` also has an experimental [three-slot map switch](docs/map-switch.md) with pedal or
+steering-wheel controls. It is opt-in. The combined build has emulator and isolated bench coverage only.
+
 ## What it adds
 
 | Feature | What it does |
@@ -61,8 +64,9 @@ into the bin and flash it.
   hook jumps to the overlay, which reads the live copy in RAM when it is switched on and the flashed one otherwise.
 - The app talks to it with one DS2 command. Every write is checked (session, revision, CRC-32, value limits) before
   the ECU uses it, and if the app goes silent the ECU goes back to the flashed values.
-- V10.4 preserves calibration values. V10.5 and V11 also initialise 40 bytes of Fun settings in erased
-  calibration space. All builds check the remaining calibration against the input, allowing checksum updates.
+- V10.4 preserves calibration values. V10.5, V11 and 0.4 also initialise 40 bytes of Fun settings in erased
+  calibration space. The optional switch adds two banks and control settings. All builds check the
+  remaining calibration against the input, allowing checksum updates.
 
 What V10.4 does, its protocol and how it was checked are in [docs/live-overlay-v10.md](docs/live-overlay-v10.md).
 
