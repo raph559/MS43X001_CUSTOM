@@ -1,9 +1,7 @@
-# Assembler output and built bins: never committed.
+# Local assembler output
 src/*.lst
 src/*.p
 src/*.hex
-*.bin
-*.xdf
 __pycache__/
 
 # Optional emulator tests
