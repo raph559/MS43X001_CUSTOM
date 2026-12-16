@@ -38,7 +38,8 @@ For multi-size VE zones and 1,264 B live RAM, pair **MS43 Tuner v0.4.0** with `-
 Firmware `0.4` has been validated in the emulator as well as my car and a physical 8 KiB bench MS43; wider vehicle validation is still pending. Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
 
 Firmware `0.4` also has an experimental [three-slot map switch](docs/map-switch.md) with pedal or
-steering-wheel controls. It is opt-in. The combined build has emulator and isolated bench coverage only.
+steering-wheel controls, integrating [HRT Performance's map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher) (MIT)
+and contributed by [@IvanFogel](https://github.com/IvanFogel). It is opt-in; the combined build has emulator and isolated bench coverage only.
 
 ## What it adds
 

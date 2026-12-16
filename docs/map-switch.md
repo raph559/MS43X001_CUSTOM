@@ -123,7 +123,11 @@ from 74 to 73 and back to 74. Reads of the full 320-byte table confirmed that fl
 
 ## Credits
 
-The table selection, control scheme and thresholds come from HRT Performance. The original
+The table selection, control scheme and thresholds come from
+[HRT Performance](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher). The original
 [MIT notice](../overlay/LICENSE-HRT.txt) is retained. The XDFs named in that upstream notice belong to
-the original patcher distribution. This repository supplies no XDF or ECU image. The integration
-follows the project's [GPL-3.0-only license](../LICENSE).
+the original patcher distribution. This repository supplies no XDF or ECU image.
+
+The firmware 0.4 integration, XDF generator, emulator switch tests and isolated 8 KiB bench validation
+were contributed by [@IvanFogel](https://github.com/IvanFogel). The integration follows the project's
+[GPL-3.0-only license](../LICENSE).
