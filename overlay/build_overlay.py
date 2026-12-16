@@ -1,12 +1,14 @@
 """Build the live-tuning overlay into a copy of your own MS43X001 bin.
 
-    python -I build_overlay.py YOUR.bin [--version {10.4,10.5,11,0.4}] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
+    python -I build_overlay.py YOUR.bin [--version {0.5,0.4,11,10.5,10.4}] [--map-switch {live,pedal}] [--xdf BASE.xdf] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
 
-Accepts a supported, unpatched 512 KiB MS43X001 image. Changes only the overlay
-block, checked hook sites, checksum words, optional Fun defaults, and (for 0.4)
-relocated CRC-32 tables in verified blank flash. Optional --map-switch uses
-additional erased program and calibration space. Other calibration bytes must
-remain unchanged. Writes a separate file and never flashes the ECU.
+Accepts a supported, unpatched 512 KiB MS43X001 image. Firmware 0.5 (default)
+includes the 1,264 B live overlay, 4-tier sparse VE zones and three-slot map
+switch (steering-wheel cruise +/- by default, or --map-switch pedal). Changes
+only the overlay block, checked hook sites, checksum words, Fun defaults,
+relocated CRC-32 tables and (for 0.5 / --map-switch) the map-switch code and
+calibration banks. Other calibration bytes must remain unchanged. Writes a
+separate file and never flashes the ECU.
 
 Build requirements and options: overlay/README.md.
 """
@@ -40,6 +42,7 @@ VERSIONS = {
     "10.5": (0x050A, 143, 0xC0DA, ["-D", "CAL_DEFAULTS"]),
     "11": (0x000B, 151, 0xC0DB, ["-D", "CAL_DEFAULTS,VE_MAPS"]),
     "0.4": (0x010B, 183, 0xC0DC, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04"]),
+    "0.5": (0x010B, 183, 0xC0DC, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04"]),
 }
 # These checksum words can change on every build. Recomputing all five checksums
 # also fixes stale calibration CRCs that MS4X Flasher would repair when flashing.
@@ -117,16 +120,19 @@ def assemble(asl_dir, distro, defines, source=SOURCE):
     return base + ".hex"
 
 
-def hook_sites(version, *, map_switch=False):
+def hook_sites(version, *, map_switch=None):
     """Match the checked-in write list independently of generated assembly."""
+    if map_switch is None:
+        map_switch = version == "0.5"
+    base_version = "0.4" if version == "0.5" else version
     sites = {}
     with open(WRITE_LIST, encoding="utf-8") as file:
         rows = json.load(file)
     for row in rows:
-        versions = row.get("version", version)
+        versions = row.get("version", base_version)
         if isinstance(versions, str):
             versions = [versions]
-        if version not in versions or (row.get("map_switch") and not map_switch):
+        if base_version not in versions or (row.get("map_switch") and not map_switch):
             continue
         offset = int(row["offset"], 16)
         if offset in sites:
@@ -153,26 +159,29 @@ def records_for(args, defines):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("bin", help="your MS43X001 bin (only read)")
-    parser.add_argument("--version", choices=VERSIONS, default="10.4", help="target overlay (default 10.4)")
+    parser.add_argument("--version", choices=VERSIONS, default="0.5", help="target firmware (default 0.5)")
     parser.add_argument("--out", help="output bin (defaults to a versioned copy next to the input)")
     parser.add_argument("--asl-dir", help="the folder with asl and p2hex (native, or a WSL path)")
     parser.add_argument("--wsl", default="Ubuntu-24.04", help="the WSL distribution to run AS in, when it is not native")
-    parser.add_argument("--map-switch", choices=("pedal", "live"), help="enable three-slot HRT map switching on firmware 0.4")
+    parser.add_argument("--map-switch", choices=("live", "pedal"),
+                        help="three-slot map-switch controls (default live on 0.5; also supported on 0.4)")
     parser.add_argument("--bench-select", action="store_true",
-                        help="isolated bench only, adds a stopped-engine selector to --map-switch live")
-    parser.add_argument("--xdf", metavar="BASE.xdf", help="generate a matching HRT XDF from this MS43X001 512K XDF")
+                        help="isolated bench only, adds a stopped-engine selector to live map switching")
+    parser.add_argument("--xdf", metavar="BASE.xdf", help="generate a matching three-slot XDF from this MS43X001 512K XDF")
     parser.add_argument("--xdf-out", metavar="OUT.xdf", help="write the XDF here instead of beside the new bin")
     args = parser.parse_args()
+    if args.map_switch and args.version not in ("0.4", "0.5"):
+        fail("--map-switch requires --version 0.5 (or 0.4)")
+    if args.version == "0.5" and not args.map_switch:
+        args.map_switch = "live"
     if args.xdf_out and not args.xdf:
         fail("--xdf-out requires --xdf")
     if args.xdf and not args.map_switch:
-        fail("--xdf requires --map-switch")
+        fail("--xdf requires --version 0.5 (or --version 0.4 --map-switch)")
     if args.bench_select:
         if args.map_switch != "live":
-            fail("--bench-select requires --map-switch live")
+            fail("--bench-select requires live map switching (--version 0.5 or --map-switch live)")
         args.map_switch = "bench"
-    if args.map_switch and args.version != "0.4":
-        fail("--map-switch requires --version 0.4")
 
     source = open(args.bin, "rb").read()
     if len(source) != SIZE:
@@ -189,14 +198,17 @@ def main():
         if source[start:start+size] != b"\xff" * size:
             fail("Fun settings need erased bytes at 0x71350..0x71377")
         allowed.append(SETTINGS)
-    if args.version in ("11", "0.4") and struct.unpack_from("<8H", source, 0x6CCE4) != tuple(range(0x2E20, 0x3E20, 512)):
+    if args.version in ("11", "0.4", "0.5") and struct.unpack_from("<8H", source, 0x6CCE4) != tuple(range(0x2E20, 0x3E20, 512)):
         fail("unexpected VE pointer vector")
-    if args.version == "0.4" and source[crc_start:crc_start+crc_size] != b"\xff" * crc_size:
-        fail("firmware 0.4 CRC tables need erased bytes at 0x2DD70..0x2E5EF")
+    if args.version in ("0.4", "0.5") and source[crc_start:crc_start+crc_size] != b"\xff" * crc_size:
+        fail("firmware %s CRC tables need erased bytes at 0x2DD70..0x2E5EF" % args.version)
     suffix = ""
     if args.map_switch:
         import map_switch
-        suffix = "-hrt-" + args.map_switch
+        if args.version == "0.5":
+            suffix = "" if args.map_switch == "live" else "-" + args.map_switch
+        else:
+            suffix = "-hrt-" + args.map_switch
         for first, stop in (map_switch.CAL, map_switch.CODE):
             if source[first:stop] != b"\xff" * (stop - first):
                 fail("map switch banks need erased bytes at 0x%05X..0x%05X" % (first, stop - 1))
@@ -237,7 +249,7 @@ def main():
             fail("a record writes file 0x%05X-0x%05X: the boot block, a tag or the signature" % (offset, end - 1))
         if args.version != "10.4" and start <= offset and end <= start + size:
             defaults.update(range(offset, end))
-        elif args.version == "0.4" and crc_start <= offset and end <= crc_start + crc_size:
+        elif args.version in ("0.4", "0.5") and crc_start <= offset and end <= crc_start + crc_size:
             crc_tables_written.update(range(offset, end))
         elif args.map_switch and map_switch.CODE[0] <= offset and end <= map_switch.CODE[1]:
             switch_written.update(range(offset, end))
@@ -254,7 +266,7 @@ def main():
         image[offset:end] = data
     if args.version != "10.4" and len(defaults) != size:
         fail("incomplete calibration settings block")
-    if args.version == "0.4" and len(crc_tables_written) != crc_size:
+    if args.version in ("0.4", "0.5") and len(crc_tables_written) != crc_size:
         fail("incomplete CRC tables block")
     missing = sorted(set(sites) - written)
     if missing:
@@ -297,7 +309,7 @@ def main():
     Path(out).write_bytes(image)
     print("overlay protocol %d.%d: code 0C:%04X-0C:%04X, data to 0C:%04X (%d bytes of %d free); %d hook sites"
           % (version & 255, version >> 8, code_start, code_end, data_end, data_end - (BLOCK[0] - 0x40000), BLOCK[1] - BLOCK[0], len(sites)))
-    label = "Firmware 0.4" if args.version == "0.4" else "V" + args.version
+    label = "Firmware " + args.version if args.version in ("0.4", "0.5") else "V" + args.version
     print("%s: calibration preserved except checksum words%s%s" %
           (label, " and 40 bytes of Fun defaults" if defaults else "",
            " and HRT banks/settings 0x71400..0x7219F" if args.map_switch else ""))

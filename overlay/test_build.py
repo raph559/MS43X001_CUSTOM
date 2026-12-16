@@ -39,7 +39,7 @@ class BuildTests(unittest.TestCase):
         for address in (0x71350, 0x71377):
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("10.5", "11", "0.4"):
+            for version in ("10.5", "11", "0.4", "0.5"):
                 result = self.run_build(version)
                 self.assertIn("need erased bytes", result.stderr)
                 self.assertFalse(self.output.exists())
@@ -52,10 +52,11 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(source[address], 255)
             source[address] = 0
             self.source.write_bytes(source)
-            result = self.run_build("0.4")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("not one this overlay is built for", result.stderr)
-            self.assertFalse(self.output.exists())
+            for version in ("0.4", "0.5"):
+                result = self.run_build(version)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("not one this overlay is built for", result.stderr)
+                self.assertFalse(self.output.exists())
             source[address] = 255
 
     @unittest.skipUnless(os.getenv("MS43_X001_BIN"), "Set MS43_X001_BIN to an unpatched donor")
@@ -63,10 +64,11 @@ class BuildTests(unittest.TestCase):
         original = Path(os.environ["MS43_X001_BIN"]).read_bytes()
         self.source.write_bytes(original)
         for version, identity in [
-            (None, "bb0c661eb8d7f87c628a7ae2fa35acf161b0893737b6a869c6644140ca077cdd"),
+            ("10.4", "bb0c661eb8d7f87c628a7ae2fa35acf161b0893737b6a869c6644140ca077cdd"),
             ("10.5", "db4acca302b8ae9f9431c04ea0737a5090ed4aac0c3ae8d188f6af9c7fa3e4d6"),
             ("11", "f64375172bc4d215469c9fb9a25bac3a036cba7bdda7dcf754eea72c30697a02"),
             ("0.4", "74c8bf8694be7c6ae4552a1d483d7fd67fc001f03d88a39a86924ec9bad18597"),
+            (None, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         ]:
             with self.subTest(version=version):
                 result = self.run_build(version)
@@ -78,17 +80,19 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(image[:0x8000], original[:0x8000])
                 self.assertEqual(image[0x4FFE6:0x50000], original[0x4FFE6:0x50000])
                 allowed = {0x72FFC, 0x72FFD, 0x72FFE, 0x72FFF, 0x73FE0, 0x73FE1}
-                if version:
+                if version != "10.4":
                     allowed.update(range(0x71350, 0x71378))
                     self.assertNotEqual(image[0x71350:0x71378], original[0x71350:0x71378])
+                if version is None:
+                    allowed.update(range(0x71400, 0x721A0))
                 changed = {i for i in range(0x70000, len(image)) if image[i] != original[i]}
                 self.assertFalse(changed - allowed)
-                if version in ("11", "0.4"):
+                if version in ("11", "0.4", None):
                     base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
                     for i in range(8):
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (143 + i)),
                                          (31, 0x2E20 + 512 * i, 512, 4))
-                if version == "0.4":
+                if version in ("0.4", None):
                     self.assertNotEqual(image[0x2DD70:0x2E5F0], original[0x2DD70:0x2E5F0])
                     header = image[0x4B544:0x4B554]
                     self.assertEqual(struct.unpack_from("<H", header, 4)[0], 0x010B)

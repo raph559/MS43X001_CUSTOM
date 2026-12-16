@@ -1,19 +1,19 @@
-# The live-tuning overlay (V10.4, V10.5, V11 and 0.4)
+# The live-tuning overlay (0.5, 0.4, V11, V10.5 and V10.4)
 
 A small add-on to **MS43X001**, the MS4X project's custom firmware for the Siemens MS43. It lives in
 MS43X001's free flash space and lets MS43 Tuner change maps and settings in the ECU's RAM over DS2 on
 the K-line, with no reflash. Nothing you send survives a power cycle until you copy it into the bin
 and flash it.
 
-> [!WARNING]
-> This is experimental firmware. V10.4 has run on scripted drives in MS43 Emulator, which executes the
-> real MS43X001 code, and has also run in one E46 M54B25. Wider vehicle validation is still pending.
+> [!NOTE]
 > Keep your original bin, flash the overlay bin only if you can flash back, and use the Fun features
 > only on a closed road or a track.
 
 ## What it adds
 
-- **Live maps:** the ECU reads chosen maps (ignition, AFR target, VANOS and more) from RAM, where the
+- **Three-slot map switch (0.5):** three independent calibration slots (18 maps + 24 constants each),
+  switched via steering-wheel cruise `+/-` buttons (default) or stationary brake + throttle (`--map-switch pedal`).
+- **Live maps:** the ECU reads chosen maps (ignition, AFR target, VANOS, VE and more) from RAM, where the
   app writes them, and can switch between them and the flashed ones at once.
 - **Live settings:** the rev limiter, and MS43X001's own launch control, no-lift shift and rolling
   anti-lag settings.
@@ -28,22 +28,22 @@ Every feature is off until you turn it on in the app.
 ## What the build changes
 
 [`build_overlay.py`](build_overlay.py) takes **your own MS43X001 bin** and writes a patched copy next to
-it. V10.4 is the default. Use a fresh, unpatched input for each version.
+it. **Firmware `0.5` is the default.** Use a fresh, unpatched input for each version.
 
 - All builds write the overlay inside the erased block from `0x4B544` up to but excluding `0x4FFE6`.
   They check every hook against [the original bytes](write_list.json) and verify five checksums.
-- V10.4 and V10.5 install 216 hooks. V11 and 0.4 add three VE lookup hooks, check the original pointer vector,
+- V10.4 and V10.5 install 216 hooks. V11, 0.4 and 0.5 add three VE lookup hooks, check the original pointer vector,
   and keep the VE data at `0x7EE20..0x7FE1F` intact. Entries 143 through 150 map to VE1 through VE8 in order.
-- V10.5, V11 and 0.4 require 40 erased bytes at `0x71350..0x71377` for the five Fun groups (138 through 142).
+- V10.5, V11, 0.4 and 0.5 require 40 erased bytes at `0x71350..0x71377` for the five Fun groups (138 through 142).
   The build stops if any byte is in use. V10.4 keeps those groups in the program.
-- Firmware 0.4 adds 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
-  and 4 dev-CAN fences), reserves IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and places its
+- Firmware 0.4 and 0.5 add 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
+  and 4 dev-CAN fences), reserve IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and place the
   2,176 B CRC-32 tables in erased flash at `0x2DD70..0x2E5EF` (`0A:DD70`).
-- With `--version 0.4 --map-switch pedal` or `--version 0.4 --map-switch live` the builder also checks
-  21 hook sites and reserves erased space at `0x2E5F0..0x2FCE3` for code and `0x71400..0x7219F` for
-  settings and two additional banks. See [Three-slot map switching](../docs/map-switch.md) for the
-  bench-only flag, optional XDF generation and client requirements.
-- Apart from those settings, optional banks and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
+- **Firmware 0.5** (default, steering-wheel `live` controls, or `--map-switch pedal`) also checks
+  21 map-switch hook sites and reserves erased space at `0x2E5F0..0x2FCE3` for switch code and `0x71400..0x7219F` for
+  settings and the two additional calibration banks. See [Three-slot map switching](../docs/map-switch.md) for the
+  bench-only flag and `--xdf` generation.
+- Apart from those settings, map-switch banks and checksum words at `0x72FFC` and `0x73FE0`, calibration must match the input.
   The builder rejects unexpected writes and protects the boot block, validity tags and programming signature.
 
 V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Firmware 0.4 expands live RAM to
@@ -60,21 +60,27 @@ You need Python 3.10 or later, and AS, Alfred Arnold's Macro Assembler
 ([asl and p2hex](http://john.ccac.rwth-aachen.de:8000/as/)), for the C167.
 
 ```bash
-python -I build_overlay.py YOUR.bin
-python -I build_overlay.py YOUR.bin --version 10.5
-python -I build_overlay.py YOUR.bin --version 11
+# Firmware 0.5 (default: 3-slot steering-wheel map switch + 1,264 B RAM + VE zones)
+python -I build_overlay.py YOUR.bin --xdf BASE.xdf
+
+# Firmware 0.5 with stationary brake + throttle pedal switch
+python -I build_overlay.py YOUR.bin --map-switch pedal --xdf BASE.xdf
+
+# Previous single-slot versions
 python -I build_overlay.py YOUR.bin --version 0.4
+python -I build_overlay.py YOUR.bin --version 11
+python -I build_overlay.py YOUR.bin --version 10.5
+python -I build_overlay.py YOUR.bin --version 10.4
 ```
 
 - With `asl` on PATH it runs natively. Otherwise give its folder with `--asl-dir`; on Windows without a
   native AS, the build runs it in WSL (`--wsl`, default `Ubuntu-24.04`), and `--asl-dir` is a WSL path.
-- `--out OUT.bin` names the result; the default is `YOUR-live-overlay-v10_4.bin`.
+- `--out OUT.bin` names the result; the default is `YOUR-live-overlay-v0_5.bin` (or `-pedal.bin` with `--map-switch pedal`).
 - The build prints the result's program identity (SHA-256 of the program code, excluding calibration).
   Include the version and identity when reporting a problem.
 
-For standard builds, flash the result with MS4X Flasher. The Live tuning and Fun tabs in MS43 Tuner
-find the overlay on the ECU and in the bin. The switch extension requires a slot-aware client for
-live edits across slots.
+Flash the result with MS4X Flasher (full 512 KiB write). **MS43 Tuner v0.5.0** detects Firmware `0.5`
+and its three-slot layout automatically on Windows and Android.
 
 ## Verification
 
@@ -117,7 +123,7 @@ lines fixes every address, so moving one changes the bin.
 | [`live_overlay_hooks.inc`](src/live_overlay_hooks.inc) | Every other patched site in the firmware |
 | [`live_overlay_v04_patches.inc`](src/live_overlay_v04_patches.inc) | Firmware 0.4 RAM relocations and second-CAN fence sites |
 
-The optional switch uses [map_switch.py](map_switch.py) to generate `hrt_readers.inc` in a temporary
+Firmware 0.5 uses [map_switch.py](map_switch.py) to generate `hrt_readers.inc` in a temporary
 directory. [hrt_switch.inc](src/hrt_switch.inc) handles menu state and [hrt_overlay.inc](src/hrt_overlay.inc)
 selects the flash data for the overlay. See the [HRT Performance notice](LICENSE-HRT.txt).
 

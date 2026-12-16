@@ -1,16 +1,10 @@
-# Three-slot map switching on firmware 0.4
+# Three-slot map switching (Firmware 0.5)
 
-This optional build adds [HRT Performance's map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199)
-to the [0.4 live overlay](live-overlay-0.4.md). The three slots start with identical values. Slot 1 uses
+**Firmware 0.5** integrates [HRT Performance's three-slot map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199)
+on top of the [1,264 B live overlay and 4-tier sparse VE zones](live-overlay-0.4.md). The three slots start with identical values. Slot 1 uses
 the donor. Slots 2 and 3 each get copies of 18 tables and 24 one-byte constants. VE tables and the
 remaining calibration stay shared. Selecting a slot changes which values the ECU reads without writing
 flash. The selection is held in RAM.
-
-> [!WARNING]
-> Experimental. Only `--map-switch live --bench-select` has run on a physical MS43. An ESP32
-> simulated the steering-wheel buttons at 0 RPM. Pedal switching and wheel switching with RPM have
-> only run in the emulator. Engine and vehicle behaviour remain unverified. Keep the diagnostic
-> selector on an isolated bench only.
 
 ## Build from the repository root
 
@@ -18,12 +12,19 @@ Use a fresh, supported 512 KiB MS43X001 M54B25 donor and the [normal build tools
 The builder integrates the readers and hooks in one pass. Do not apply a separate patcher to either image.
 
 ```sh
-python -I overlay/build_overlay.py YOUR.bin --version 0.4 --map-switch pedal --out pedal.bin
-python -I overlay/build_overlay.py YOUR.bin --version 0.4 --map-switch live --out live.bin
-python -I overlay/build_overlay.py YOUR.bin --version 0.4 --map-switch live --bench-select --out bench.bin
+# Firmware 0.5 (default: steering-wheel cruise +/- controls)
+python -I overlay/build_overlay.py YOUR.bin --out live.bin
+
+# Firmware 0.5 with stationary brake + accelerator pedal controls
+python -I overlay/build_overlay.py YOUR.bin --map-switch pedal --out pedal.bin
+
+# Isolated bench build (steering-wheel controls + diagnostic 6D 0D slot selector)
+python -I overlay/build_overlay.py YOUR.bin --bench-select --out bench.bin
 ```
 
-Omitting `--map-switch` keeps the standard build. `--bench-select` requires `--map-switch live`.
+`--version 0.5` is the default and includes steering-wheel (`live`) switching out of the box; pass
+`--map-switch pedal` for cars without cruise buttons. Keep `--bench-select` on an isolated bench only.
+Passing `--version 0.4` builds the previous single-slot firmware without map switching (`--version 0.4 --map-switch live|pedal` remains supported as an alias).
 Add `--xdf BASE.xdf` to generate a matching definition beside the output, or also set `--xdf-out OUT.xdf`.
 Supply your own MS4X MS43X001 512K XDF with base `0x70000`. Inputs and outputs must be separate files.
 
@@ -62,9 +63,12 @@ addresses. The other ten tables switch in flash only. There are still 183 catalo
 | File `0x4B554` and `0x71470` | Eight bytes each. ASCII `H4SW`, layout `01`, mode `01` (pedal), `02` (live) or `82` (bench), followed by `B8 9A`. |
 | RAM `0x41AB8..0x41AC5` | 14 bytes outside the live pools. The first little-endian word is `A500`, `A501` or `A502` for slots 1, 2 or 3. Invalid state falls back to slot 1. |
 
-The `LTOV` version stays 11.1. The extension moves the code start to `0C:B55C`. Check the marker and
-mode before using the extension. Existing client builds may reject the new program identity or header.
-This change ships firmware and tests only. Live editing across slots requires a slot-aware client.
+The `LTOV` wire protocol stays 11.1 (`C0DC` magic), with the `H4SW` marker moving the code start to
+`0C:B55C`. **[MS43 Tuner v0.5.0](https://github.com/raph559/MS43_TUNER/releases/tag/v0.5.0)** (Windows and
+Android) detects `H4SW` automatically, reports **firmware 0.5**, reads per-slot baselines and limiter
+hysteresis, binds `6D 0A` sessions to the active slot, reloads automatically on slot switches, and routes
+Copy-to-Tune and Android calibration writes to the active slot's bank. Earlier clients without `H4SW`
+support stay restricted to Slot 1 or reject the header.
 
 - `6D 0A` accepts the usual four-byte nonzero session followed by a one-byte expected slot (1–3).
   The expected slot must match the current one. Omitting the slot requests slot 1 only.
@@ -128,6 +132,6 @@ The table selection, control scheme and thresholds come from
 [MIT notice](../overlay/LICENSE-HRT.txt) is retained. The XDFs named in that upstream notice belong to
 the original patcher distribution. This repository supplies no XDF or ECU image.
 
-The firmware 0.4 integration, XDF generator, emulator switch tests and isolated 8 KiB bench validation
+The firmware integration, XDF generator, emulator switch tests and isolated 8 KiB bench validation
 were contributed by [@IvanFogel](https://github.com/IvanFogel). The integration follows the project's
 [GPL-3.0-only license](../LICENSE).

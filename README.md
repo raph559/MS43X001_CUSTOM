@@ -10,7 +10,7 @@ It lets [MS43 Tuner](https://github.com/raph559/MS43_TUNER) send maps and settin
 K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-[![Default: V10.4](https://img.shields.io/badge/overlay-V10.4-orange.svg)](overlay)
+[![Default: 0.5](https://img.shields.io/badge/firmware-0.5-orange.svg)](overlay)
 [![Firmware: MS43X001](https://img.shields.io/badge/firmware-MS43X001%20(M54B25)-555.svg)](#compatibility)
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on%20Ko--fi-343B45?logo=kofi&logoColor=FF5E5B)](https://ko-fi.com/raph559)
 
@@ -18,34 +18,29 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 </div>
 
-> [!WARNING]
-> Experimental firmware. V10.4 has run in [MS43_EMULATOR](https://github.com/raph559/MS43_EMULATOR), which
-> executes the real MS43X001 code on scripted drives, and has also run in one E46 M54B25. Wider vehicle
-> validation is still pending. Keep your original bin, flash a build only if you can flash it back, and use
-> the Fun features only on a closed road or a track.
+> [!NOTE]
+> Keep a verified backup of your original bin, flash only if you have a working recovery method, and use the Fun features only on a closed road or a track.
 
-## Choose an overlay
+## Choose a firmware version
 
-For multi-size VE zones and 1,264 B live RAM, pair **MS43 Tuner v0.4.0** with `--version 0.4`. From `0.4` on, the firmware, app and emulator share the same release number.
+**Firmware 0.5** is the default build (`--version 0.5`, or omit `--version`). Pair it with **MS43 Tuner v0.5.0** (Windows & Android). From `0.4` on, the firmware, app and emulator share version numbers.
 
-| Build option | Catalogue | Live RAM | Changes |
+| Build option | Catalogue | Live RAM | What it includes |
 |---|---|---|---|
-| Default or `--version 10.4` | 143 entries | 896 B | Existing overlay, with Fun defaults in the program |
-| `--version 10.5` | 143 entries | 896 B | Moves the five Fun settings groups into calibration (`0x71350`) |
+| **Default or `--version 0.5`** | 183 entries | 1,264 B | **Three-slot map switch** (`H4SW`, steering-wheel cruise `+/-` by default, or `--map-switch pedal` for brake + throttle) on top of 1,264 B RAM and 4-tier sparse VE zones. Integrates [HRT Performance's map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher) (`MIT`), contributed by [@IvanFogel](https://github.com/IvanFogel). |
+| `--version 0.4` | 183 entries | 1,264 B | Reclaims 368 B dev-CAN RAM (Pool A `1,036` B + Pool B `228` B) and adds 4-tier sparse VE zones (`80 / 144 / 208 / 272` B), without map switching |
 | `--version 11` | 151 entries | 896 B | Firmware 0.3 — adds full 16-bit `VE1..VE8` (one VE at a time) |
-| `--version 0.4` | 183 entries | 1,264 B | Reclaims 368 B dev-CAN RAM (Pool A `1,036` B + Pool B `228` B) and adds 4-tier sparse VE zones (`80 / 144 / 208 / 272` B) |
+| `--version 10.5` | 143 entries | 896 B | Moves the five Fun settings groups into calibration (`0x71350`) |
+| `--version 10.4` | 143 entries | 896 B | Original overlay, with Fun defaults in the program |
 
-Firmware `0.4` has been validated in the emulator as well as my car and a physical 8 KiB bench MS43; wider vehicle validation is still pending. Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md).
-
-Firmware `0.4` also has an experimental [three-slot map switch](docs/map-switch.md) with pedal or
-steering-wheel controls, integrating [HRT Performance's map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher) (MIT)
-and contributed by [@IvanFogel](https://github.com/IvanFogel). It is opt-in; the combined build has emulator and isolated bench coverage only.
+Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/map-switch.md](docs/map-switch.md) for three-slot controls, banks and XDF generation, and [docs/live-overlay-0.4.md](docs/live-overlay-0.4.md) for the 1,264 B RAM layout and VE zones.
 
 ## What it adds
 
 | Feature | What it does |
 |:---|:---|
-| **Live maps** | Pick ignition, AFR target, VANOS, load and other maps (135 of them) in MS43 Tuner. The ECU copies them to RAM and reads them from there; your edits go over DS2 on the K-line. Switch between the edited and the flashed values at once to compare them. |
+| **Three-slot map switch** | Switch between 3 independent calibration slots (18 maps + 24 constants each) on the fly via steering-wheel cruise `+/-` buttons (default) or stationary brake + throttle (`--map-switch pedal`), with tachometer preview and full slot-aware live tuning in MS43 Tuner v0.5.0. |
+| **Live maps** | Pick ignition, AFR target, VANOS, VE, load and other maps (135+ of them, plus 4-tier sparse VE zones) in MS43 Tuner. The ECU copies them to RAM and reads them from there; your edits go over DS2 on the K-line. Switch between the edited and the flashed values at once to compare them. |
 | **Live settings** | The rev limiter (rpm, hysteresis, fuel or ignition cut), and MS43X001's own launch control, no-lift shift and rolling anti-lag. |
 | **Pops & bangs** | On lift-off in gear, holds off the overrun fuel cut for a set time with a late spark, a set AFR and a little throttle. Duration, angle, opening, AFR and the minimum rpm, coolant and speed are all settings. |
 | **Downshift blip** | An automatic rev-match on braking downshifts, chosen per gear: the ECU opens the throttle toward the lower gear's rpm, with a spark cap above the target. |
@@ -66,7 +61,7 @@ into the bin and flash it.
 - The app talks to it with one DS2 command. Every write is checked (session, revision, CRC-32, value limits) before
   the ECU uses it, and if the app goes silent the ECU goes back to the flashed values.
 - V10.4 preserves calibration values. V10.5, V11 and 0.4 also initialise 40 bytes of Fun settings in erased
-  calibration space. The optional switch adds two banks and control settings. All builds check the
+  calibration space. Firmware 0.5 adds two extra map-switch calibration banks and switch control settings (`0x71400..0x7219F`). All builds check the
   remaining calibration against the input, allowing checksum updates.
 
 What V10.4 does, its protocol and how it was checked are in [docs/live-overlay-v10.md](docs/live-overlay-v10.md).
@@ -79,12 +74,16 @@ Assembler, `asl` and `p2hex`). On Windows without a native AS, the build runs it
 ```bash
 git clone https://github.com/raph559/MS43X001_CUSTOM.git
 cd MS43X001_CUSTOM/overlay
-python -I build_overlay.py path/to/your_ms43x001.bin --version 0.4
+
+# Firmware 0.5 (default: steering-wheel cruise +/- map switch + 1,264 B RAM + VE zones)
+python -I build_overlay.py path/to/your_ms43x001.bin --xdf path/to/MS43X001.xdf
+
+# Firmware 0.5 with stationary brake + throttle pedal map switch (for cars without cruise buttons)
+python -I build_overlay.py path/to/your_ms43x001.bin --map-switch pedal --xdf path/to/MS43X001.xdf
 ```
 
-This example creates `your_ms43x001-live-overlay-v0_4.bin` next to the original. Omitting `--version` builds V10.4. Flash the result with MS4X
-Flasher (full 512 KiB write for `10.5`, `11` and `0.4`), then open it in MS43 Tuner: the Live tuning and Fun tabs find the overlay. The options and every check
-the build makes are in [overlay/README.md](overlay/README.md).
+This creates `your_ms43x001-live-overlay-v0_5.bin` (and a matching 3-slot `.xdf` when `--xdf` is passed) next to the original. Flash the result with MS4X
+Flasher (full 512 KiB write), then open it in **MS43 Tuner v0.5.0**: the Live tuning and Fun tabs detect Firmware `0.5` and track the active slot automatically. Older builds (`--version 0.4`, `11`, `10.5`, `10.4`) remain available; all options and checks are documented in [overlay/README.md](overlay/README.md).
 
 The build refuses a bin whose program is not a supported MS43X001, a bin that is already patched, and any write
 outside the [allowed regions](overlay/README.md#what-the-build-changes).
@@ -103,7 +102,7 @@ V10.5 and V11 require erased bytes at `0x71350..0x71377`. Start from the unpatch
 
 | Path | What |
 |:---|:---|
-| [`overlay/`](overlay) | **Build V10.4, V10.5, V11 or 0.4.** Start here. |
+| [`overlay/`](overlay) | **Build Firmware 0.5 (default), 0.4, V11, V10.5 or V10.4.** Start here. |
 | [`docs/`](docs) | Design, protocol, emulator and bench validation notes |
 
 Earlier versions are in the git history.
@@ -112,7 +111,7 @@ Earlier versions are in the git history.
 
 This project is one of three that work together:
 
-- [MS43 Tuner](https://github.com/raph559/MS43_TUNER): the Windows app and command-line tool: live logging, map editing, live tuning, bin compare and road performance tests.
+- [MS43 Tuner](https://github.com/raph559/MS43_TUNER): Windows desktop app, CLI and Android APK — live logging, map editing, slot-aware live tuning, bin compare and road performance tests.
 - [MS43 Emulator](https://github.com/raph559/MS43_EMULATOR): runs an MS43 bin from power-on on your PC, with an engine and a car around it, to test a bin before you flash it.
 
 ## Contributing

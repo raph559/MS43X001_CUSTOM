@@ -49,11 +49,12 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(image[two], image[one])
             self.assertEqual(image[three], image[one])
 
-    def test_only_opt_in_builds_add_the_listed_hooks(self):
-        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269)):
+    def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
+        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290)):
             self.assertEqual(len(builder.hook_sites(version)), count)
         ordinary = builder.hook_sites("0.4")
-        combined = builder.hook_sites("0.4", map_switch=True)
+        combined = builder.hook_sites("0.5")
+        self.assertEqual(combined.keys(), builder.hook_sites("0.4", map_switch=True).keys())
         additions = combined.keys() - ordinary.keys()
         hooks = list(map_switch.hooks())
         self.assertEqual(len(additions), 21)
@@ -95,9 +96,13 @@ class SwitchBuildTests(unittest.TestCase):
         self.original = Path(os.environ["MS43_X001_BIN"]).read_bytes()
         self.source.write_bytes(self.original)
 
-    def build(self, mode="pedal", version="0.4", *options):
-        command = [sys.executable, "-I", builder.__file__, self.source, "--version", version,
-                   "--out", self.dest, "--map-switch", mode, *options]
+    def build(self, mode=None, version="0.5", *options):
+        command = [sys.executable, "-I", builder.__file__, self.source, "--out", self.dest]
+        if version is not None:
+            command.extend(["--version", version])
+        if mode is not None:
+            command.extend(["--map-switch", mode])
+        command.extend(options)
         if os.getenv("MS43_ASL_DIR"):
             command.extend(["--asl-dir", os.environ["MS43_ASL_DIR"]])
         return subprocess.run(command, capture_output=True, text=True)
@@ -107,13 +112,25 @@ class SwitchBuildTests(unittest.TestCase):
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
             "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
+        # Default invocation (no --version, no --map-switch) produces firmware 0.5 live.
+        default_result = self.build(None, None)
+        self.assertEqual(default_result.returncode, 0, default_result.stderr)
+        default_image = self.dest.read_bytes()
+        self.assertEqual(builder.identity(default_image), identities["live"][1])
+
         for mode, (code, identity) in identities.items():
             with self.subTest(mode=mode):
-                result = self.build(mode)
+                result = self.build(mode, "0.5")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 image = self.dest.read_bytes()
+                if mode == "live":
+                    self.assertEqual(image, default_image)
                 self.assertEqual(self.original, self.source.read_bytes())
                 self.assertEqual(builder.identity(image), identity)
+                # Compatibility alias --version 0.4 --map-switch produces the exact same bytes.
+                alias_result = self.build(mode, "0.4")
+                self.assertEqual(alias_result.returncode, 0, alias_result.stderr)
+                self.assertEqual(self.dest.read_bytes(), image)
                 for first, stop in ((0x70000, 0x71350), (0x71378, 0x71400), (0x721A0, 0x72FFC),
                                     (0x73000, 0x73FE0), (0x73FE2, 0x80000)):
                     self.assertEqual(image[first:stop], self.original[first:stop])
@@ -145,23 +162,23 @@ class SwitchBuildTests(unittest.TestCase):
                 self.assertEqual(image[0x2FEF0:0x2FEF2], b"\xda\x0c")
                 self.assertEqual(image[0x2FEF4:0x30000], self.original[0x2FEF4:0x30000])
 
-    def test_requires_fw04_and_free_calibration(self):
+    def test_requires_fw05_or_fw04_and_free_calibration(self):
         for version in ("10.4", "10.5", "11"):
-            self.assertIn("requires --version 0.4", self.build("pedal", version).stderr)
+            self.assertIn("requires --version 0.5", self.build("pedal", version).stderr)
             self.assertFalse(self.dest.exists())
         for address in (0x71400, 0x71410, 0x71470, 0x7219F):
             data = bytearray(self.original)
             data[address] = 0x42
             self.source.write_bytes(data)
-            self.assertIn("need erased bytes", self.build().stderr)
+            self.assertIn("need erased bytes", self.build("pedal", "0.5").stderr)
             self.assertFalse(self.dest.exists())
 
-    def test_bench_selector_is_opt_in_and_marked_separately(self):
-        for version, mode in (("11", "live"), ("0.4", "pedal")):
+    def test_bench_selector_is_separate_and_marked_distinctly(self):
+        for version, mode in (("11", "live"), ("0.5", "pedal"), ("0.4", "pedal")):
             failed = self.build(mode, version, "--bench-select")
             self.assertNotEqual(failed.returncode, 0)
             self.assertFalse(self.dest.exists())
-        result = self.build("live", "0.4", "--bench-select")
+        result = self.build(None, "0.5", "--bench-select")
         self.assertEqual(result.returncode, 0, result.stderr)
         image = self.dest.read_bytes()
         self.assertEqual(builder.identity(image),
@@ -176,7 +193,7 @@ class SwitchBuildTests(unittest.TestCase):
         source = self.root / "base.xdf"
         original = Path(os.environ["MS43_X001_XDF"]).read_bytes()
         source.write_bytes(original)
-        result = self.build("live", "0.4", "--xdf", str(source))
+        result = self.build(None, "0.5", "--xdf", str(source))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(source.read_bytes(), original)
         doc = ET.parse(self.dest.with_suffix(".xdf"))
@@ -214,7 +231,7 @@ class SwitchBuildTests(unittest.TestCase):
         base.write_text('<XDFFORMAT version="1.80"><XDFHEADER /></XDFFORMAT>')
         for options in (("--xdf", str(base)), ("--xdf", str(base), "--xdf-out", str(base)),
                         ("--xdf", str(base), "--xdf-out", str(self.source))):
-            failed = self.build("live", "0.4", *options)
+            failed = self.build(None, "0.5", *options)
             error = "separate files" if "--xdf-out" in options else "use the MS4X"
             self.assertIn(error, failed.stderr)
             self.assertFalse(self.dest.exists())
