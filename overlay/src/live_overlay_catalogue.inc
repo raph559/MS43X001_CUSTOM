@@ -195,5 +195,22 @@ tables:
         DW      001Fh, 03C20h, 144, 4 ; 180 ip_map_ve_8__zone_4
         DW      001Fh, 03C20h, 208, 4 ; 181 ip_map_ve_8__zone_6
         DW      001Fh, 03C20h, 272, 4 ; 182 ip_map_ve_8__zone_8
+        IFDEF   FW06
+        DW      001Eh, 01F74h, 12, 4 ; 183 ip_dri_n_sp_is__tco
+        DW      001Eh, 02540h, 12, 4 ; 184 ip_isapwm_dri__tco
+        DW      001Eh, 01F10h, 12, 4 ; 185 ip_dri_acin_n_sp_is__tco
+        DW      001Eh, 0235Ch, 12, 4 ; 186 ip_isapwm_acin__tco
+        DW      001Eh, 0254Ch, 12, 4 ; 187 ip_isapwm_dri_acin__tco
+        DW      001Eh, 03A30h, 24, 4 ; 188 ip_pvs_isa_isapwm__isapwm
+        DW      001Fh, 028D4h, 288, 4 ; 189 ip_tqi_pvs__n__pvs
+        DW      001Eh, 03A6Eh, 288, 4 ; 190 ip_pvs_tqi__n__tqi
+        DW      001Dh, 036C6h, 72, 0 ; 191 ip_iga_tqr__n__maf
+        DW      001Dh, 0370Eh, 72, 0 ; 192 ip_iga_tqr_amt__n__maf
+        DW      001Eh, 00CC6h, 96, 0 ; 193 ip_ti_pvs__pvs__n
+        DW      001Eh, 00D26h, 8, 0 ; 194 ip_ti_pvs_cr_ae__n
+        DW      001Eh, 00D2Eh, 8, 0 ; 195 ip_ti_pvs_cr_pur__n
+        DW      001Eh, 00B2Bh, 8, 0 ; 196 ip_ti_cr_pos_fast_wf__n
+        DW      001Eh, 00B23h, 8, 0 ; 197 ip_ti_cr_neg_fast_wf__n
+        ENDIF
         ENDIF
         ENDIF

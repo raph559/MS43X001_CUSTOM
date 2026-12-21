@@ -404,3 +404,36 @@
         ORG     0BBA48h
         CALLS   0Ch, ve_reader & 0FFFFh
         ENDIF
+
+        IFDEF   FW06
+        ORG     0C373Eh
+        CALLS   0Ch, v06_map183 & 0FFFFh
+        ORG     0C36CEh
+        CALLS   0Ch, v06_map184 & 0FFFFh
+        ORG     0C375Eh
+        CALLS   0Ch, v06_map185 & 0FFFFh
+        ORG     0C36DEh
+        CALLS   0Ch, v06_map186 & 0FFFFh
+        ORG     0C36FEh
+        CALLS   0Ch, v06_map187 & 0FFFFh
+        ORG     0B108Ch
+        CALLS   0Ch, v06_map188 & 0FFFFh
+        ORG     090224h
+        CALLS   0Ch, v06_map189 & 0FFFFh
+        ORG     0906B4h
+        CALLS   0Ch, v06_map190 & 0FFFFh
+        ORG     090B6Ch
+        CALLS   0Ch, v06_map191 & 0FFFFh
+        ORG     090B58h
+        CALLS   0Ch, v06_map192 & 0FFFFh
+        ORG     0C5758h
+        CALLS   0Ch, v06_map193 & 0FFFFh
+        ORG     0C57AEh
+        CALLS   0Ch, v06_map194 & 0FFFFh
+        ORG     0C57DCh
+        CALLS   0Ch, v06_map195 & 0FFFFh
+        ORG     0C5638h
+        CALLS   0Ch, v06_map196 & 0FFFFh
+        ORG     0C5628h
+        CALLS   0Ch, v06_map197 & 0FFFFh
+        ENDIF

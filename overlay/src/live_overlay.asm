@@ -14,11 +14,21 @@
 
         IFDEF   FW04
 OVL_VERSION     EQU     11
+        IFDEF   FW06
+N_TABLES        EQU     198
+HEADER_VERSION  EQU     020Bh           ; the high byte is the minor (protocol 11.2 / Firmware 0.6)
+MAGIC           EQU     0C0DDh
+W_BITMAP        EQU     0E7A8h          ; 28-byte allocation presence index, only with overflow records
+BITMAP_BYTES    EQU     28
+MAX_OVERFLOW    EQU     48
+        ELSE
 N_TABLES        EQU     183
-HEADER_VERSION  EQU     010Bh           ; the high byte is the minor (protocol 11.1 / Firmware 0.4)
+HEADER_VERSION  EQU     010Bh           ; the high byte is the minor (protocol 11.1 / Firmware 0.4 & 0.5)
 MAGIC           EQU     0C0DCh
 W_BITMAP        EQU     0E7ACh          ; 24-byte allocation presence index, only with overflow records
 BITMAP_BYTES    EQU     24
+MAX_OVERFLOW    EQU     49
+        ENDIF
 COPY_BYTES      EQU     1268            ; logical end: pool A 0..1035, pool B 1040..1267
 POOL_A          EQU     1B90h           ; pool A in page 10h: 041B90..041F9B
 POOL_A_END      EQU     1036
@@ -26,7 +36,6 @@ POOL_B          EQU     1040            ; XRAM 00E6E0, as before
 BUDGET          EQU     1264            ; 1036 + 228
 OFFSET_SHIFT    EQU     3               ; directory data starts stored as offset / 8
 OFFSET_MASK     EQU     7
-MAX_OVERFLOW    EQU     49
 CRC_SEG         EQU     0Ah             ; CRC tables moved to blank flash at 0A:DD70
         ELSE
         IFDEF   VE_MAPS
@@ -142,6 +151,9 @@ code_start:
         IFDEF   VE_MAPS
         IFDEF   FW04
         INCLUDE "live_overlay_v04_ve.inc"
+        IFDEF   FW06
+        INCLUDE "live_overlay_v06_maps.inc"
+        ENDIF
 fence_rets:
         RETS                            ; the fenced second-CAN entries
         ELSE
