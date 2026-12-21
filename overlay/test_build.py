@@ -39,7 +39,7 @@ class BuildTests(unittest.TestCase):
         for address in (0x71350, 0x71377):
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("10.5", "11", "0.4", "0.5"):
+            for version in ("10.5", "11", "0.4", "0.5", "0.6"):
                 result = self.run_build(version)
                 self.assertIn("need erased bytes", result.stderr)
                 self.assertFalse(self.output.exists())
@@ -52,7 +52,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(source[address], 255)
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("0.4", "0.5"):
+            for version in ("0.4", "0.5", "0.6"):
                 result = self.run_build(version)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("not one this overlay is built for", result.stderr)
@@ -68,7 +68,8 @@ class BuildTests(unittest.TestCase):
             ("10.5", "db4acca302b8ae9f9431c04ea0737a5090ed4aac0c3ae8d188f6af9c7fa3e4d6"),
             ("11", "f64375172bc4d215469c9fb9a25bac3a036cba7bdda7dcf754eea72c30697a02"),
             ("0.4", "74c8bf8694be7c6ae4552a1d483d7fd67fc001f03d88a39a86924ec9bad18597"),
-            (None, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
+            ("0.5", "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
+            (None, "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154"),
         ]:
             with self.subTest(version=version):
                 result = self.run_build(version)
@@ -83,22 +84,29 @@ class BuildTests(unittest.TestCase):
                 if version != "10.4":
                     allowed.update(range(0x71350, 0x71378))
                     self.assertNotEqual(image[0x71350:0x71378], original[0x71350:0x71378])
-                if version is None:
+                if version in ("0.5", None):
                     allowed.update(range(0x71400, 0x721A0))
                 changed = {i for i in range(0x70000, len(image)) if image[i] != original[i]}
                 self.assertFalse(changed - allowed)
-                if version in ("11", "0.4", None):
+                if version in ("11", "0.4", "0.5", None):
                     base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
                     for i in range(8):
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (143 + i)),
                                          (31, 0x2E20 + 512 * i, 512, 4))
-                if version in ("0.4", None):
+                if version in ("0.4", "0.5", None):
                     self.assertNotEqual(image[0x2DD70:0x2E5F0], original[0x2DD70:0x2E5F0])
                     header = image[0x4B544:0x4B554]
-                    self.assertEqual(struct.unpack_from("<H", header, 4)[0], 0x010B)
-                    self.assertEqual(struct.unpack_from("<HH", header, 12), (183, 0xC0DC))
+                    expected_ver = 0x020B if version is None else 0x010B
+                    expected_cnt = 198 if version is None else 183
+                    expected_magic = 0xC0DD if version is None else 0xC0DC
+                    self.assertEqual(struct.unpack_from("<H", header, 4)[0], expected_ver)
+                    self.assertEqual(struct.unpack_from("<HH", header, 12), (expected_cnt, expected_magic))
                     base = 0x40000 + struct.unpack_from("<H", image, 0x4B54C)[0]
                     for i in range(8):
                         for t, slots in enumerate((2, 4, 6, 8)):
                             self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (151 + 4 * i + t)),
                                              (31, 0x2E20 + 512 * i, slots * 32 + 16, 4))
+                    if version is None:
+                        self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 183), (30, 0x1F74, 12, 4))
+                        self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 189), (31, 0x28D4, 288, 4))
+                        self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 197), (30, 0x0B23, 8, 0))

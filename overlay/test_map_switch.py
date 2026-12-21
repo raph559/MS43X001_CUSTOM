@@ -50,8 +50,9 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(image[three], image[one])
 
     def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
-        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290)):
+        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303)):
             self.assertEqual(len(builder.hook_sites(version)), count)
+        self.assertEqual(len(builder.hook_sites("0.6", map_switch=False)), 284)
         ordinary = builder.hook_sites("0.4")
         combined = builder.hook_sites("0.5")
         self.assertEqual(combined.keys(), builder.hook_sites("0.4", map_switch=True).keys())
@@ -62,12 +63,23 @@ class LayoutTests(unittest.TestCase):
         for site, name, size in hooks:
             self.assertEqual(combined[site]["name"], name)
             self.assertEqual(len(bytes.fromhex(combined[site]["original"])), size)
-        # Shared maps keep their FW 0.4 post-pointer calls.
+        # Shared maps keep their post-pointer calls (0.5: 8 maps; 0.6: 10 maps including dri_n_sp_is and dri_acin_n_sp_is).
         for table in map_switch.TABLES:
             if table.row is not None:
                 for site in table.sites:
                     self.assertNotIn(site, additions)
                     self.assertIn(site + 8, ordinary)
+        fw06_single = builder.hook_sites("0.6", map_switch=False)
+        fw06_combined = builder.hook_sites("0.6", map_switch=True)
+        fw06_additions = fw06_combined.keys() - fw06_single.keys()
+        fw06_hooks = list(map_switch.hooks(fw06=True))
+        self.assertEqual(len(fw06_additions), 19)
+        self.assertCountEqual(fw06_additions, [site for site, _, _ in fw06_hooks])
+        for table in map_switch.tables(fw06=True):
+            if table.row is not None:
+                for site in table.sites:
+                    self.assertNotIn(site, fw06_additions)
+                    self.assertIn(site + 8, fw06_single)
 
 
 class DefinitionTests(unittest.TestCase):
@@ -112,19 +124,22 @@ class SwitchBuildTests(unittest.TestCase):
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
             "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
-        # Default invocation (no --version, no --map-switch) produces firmware 0.5 live.
+        # Default invocation (no --version, no --map-switch) produces firmware 0.6 live.
         default_result = self.build(None, None)
         self.assertEqual(default_result.returncode, 0, default_result.stderr)
         default_image = self.dest.read_bytes()
-        self.assertEqual(builder.identity(default_image), identities["live"][1])
+        self.assertEqual(builder.identity(default_image), "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")
+        self.assertEqual(default_image[0x4B544:0x4B54C], b"LTOV\x0b\x02\x5c\xb5")
+        self.assertEqual(default_image[0x4B550:0x4B554], struct.pack("<HH", 198, 0xC0DD))
+        for site in [0x2C648, 0x3D402, 0x43726, 0x43736, 0x43746, 0x43756]:
+            self.assertEqual(default_image[site:site+8], self.original[site:site+8])
+            self.assertEqual(default_image[site+8:site+10], b"\xda\x0c")
 
         for mode, (code, identity) in identities.items():
             with self.subTest(mode=mode):
                 result = self.build(mode, "0.5")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 image = self.dest.read_bytes()
-                if mode == "live":
-                    self.assertEqual(image, default_image)
                 self.assertEqual(self.original, self.source.read_bytes())
                 self.assertEqual(builder.identity(image), identity)
                 # Compatibility alias --version 0.4 --map-switch produces the exact same bytes.
@@ -164,7 +179,7 @@ class SwitchBuildTests(unittest.TestCase):
 
     def test_requires_fw05_or_fw04_and_free_calibration(self):
         for version in ("10.4", "10.5", "11"):
-            self.assertIn("requires --version 0.5", self.build("pedal", version).stderr)
+            self.assertIn("requires --version 0.6", self.build("pedal", version).stderr)
             self.assertFalse(self.dest.exists())
         for address in (0x71400, 0x71410, 0x71470, 0x7219F):
             data = bytearray(self.original)
@@ -186,6 +201,23 @@ class SwitchBuildTests(unittest.TestCase):
         for address in (0x4B554, 0x71470):
             self.assertEqual(image[address:address+8], b"H4SW\x01\x82\xb8\x9a")
         self.assertTrue(builder.ms43_checksums.check(image))
+
+        result06 = self.build(None, "0.6", "--bench-select")
+        self.assertEqual(result06.returncode, 0, result06.stderr)
+        image06 = self.dest.read_bytes()
+        self.assertEqual(builder.identity(image06),
+                         "d7c24b5c198019806f16b0476fc6cb965b5a183edd87476863fffa85c59a2741")
+        for address in (0x4B554, 0x71470):
+            self.assertEqual(image06[address:address+8], b"H4SW\x01\x82\xb8\x9a")
+        self.assertTrue(builder.ms43_checksums.check(image06))
+
+        single06 = self.build("none", "0.6")
+        self.assertEqual(single06.returncode, 0, single06.stderr)
+        image_single = self.dest.read_bytes()
+        self.assertEqual(builder.identity(image_single),
+                         "806af58bf0d988cbe8aeba834496172644764ed903f5fcafda76f68d0e839194")
+        self.assertEqual(image_single[0x4B544:0x4B54C], b"LTOV\x0b\x02\x54\xb5")
+        self.assertTrue(builder.ms43_checksums.check(image_single))
 
     @unittest.skipUnless(os.getenv("MS43_X001_XDF"), "Set MS43_X001_XDF to the MS4X 512K definition")
     def test_xdf_clones_are_addressed_and_keep_original_axes(self):

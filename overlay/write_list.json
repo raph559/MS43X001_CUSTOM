@@ -360,7 +360,9 @@
   "original": "DA0D6801",
   "version": [
    "11",
-   "0.4"
+   "0.4",
+   "0.5",
+   "0.6"
   ]
  },
  {
@@ -369,7 +371,9 @@
   "original": "DA0D6801",
   "version": [
    "11",
-   "0.4"
+   "0.4",
+   "0.5",
+   "0.6"
   ]
  },
  {
@@ -378,7 +382,9 @@
   "original": "DA0D6801",
   "version": [
    "11",
-   "0.4"
+   "0.4",
+   "0.5",
+   "0.6"
   ]
  },
  {
@@ -1473,14 +1479,20 @@
   "offset": "0x43736",
   "name": "hrt_dri_n_sp_is",
   "original": "E6FC741FE6FD1E00",
-  "version": "0.4",
+  "version": [
+   "0.4",
+   "0.5"
+  ],
   "map_switch": true
  },
  {
   "offset": "0x43756",
   "name": "hrt_dri_acin_n_sp_is",
   "original": "E6FC101FE6FD1E00",
-  "version": "0.4",
+  "version": [
+   "0.4",
+   "0.5"
+  ],
   "map_switch": true
  },
  {
@@ -1552,5 +1564,95 @@
   "original": "C2FC4513",
   "version": "0.4",
   "map_switch": true
+ },
+ {
+  "offset": "0x4373E",
+  "name": "ip_dri_n_sp_is__tco",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x436CE",
+  "name": "ip_isapwm_dri__tco",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x4375E",
+  "name": "ip_dri_acin_n_sp_is__tco",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x436DE",
+  "name": "ip_isapwm_acin__tco",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x436FE",
+  "name": "ip_isapwm_dri_acin__tco",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x3108C",
+  "name": "ip_pvs_isa_isapwm__isapwm",
+  "original": "DA0D2A02",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x10224",
+  "name": "ip_tqi_pvs__n__pvs",
+  "original": "DA0D4A0B",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x106B4",
+  "name": "ip_pvs_tqi__n__tqi",
+  "original": "DA0D8808",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x10B6C",
+  "name": "ip_iga_tqr__n__maf",
+  "original": "DA0DB205",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x10B58",
+  "name": "ip_iga_tqr_amt__n__maf",
+  "original": "DA0DB205",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x45758",
+  "name": "ip_ti_pvs__pvs__n",
+  "original": "DA0DB205",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x457AE",
+  "name": "ip_ti_pvs_cr_ae__n",
+  "original": "DA0DD606",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x457DC",
+  "name": "ip_ti_pvs_cr_pur__n",
+  "original": "DA0DD606",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x45638",
+  "name": "ip_ti_cr_pos_fast_wf__n",
+  "original": "DA0DD606",
+  "version": "0.6"
+ },
+ {
+  "offset": "0x45628",
+  "name": "ip_ti_cr_neg_fast_wf__n",
+  "original": "DA0DD606",
+  "version": "0.6"
  }
 ]
