@@ -187,6 +187,7 @@ Check(Slot(machine) == 3, "slot 3 confirmation");
 SelectNext(machine);
 Check(Slot(machine) == 1, "wrap to slot 1");
 
+var fw06 = image[0x4B548] == 11 && image[0x4B549] >= 2;
 // Exercise each factory pointer site with distinct, in-memory-only values.
 // Stop before stock interpolation to observe its real R13:R12 input.
 (int Origin, int Size, int Row, int[] Sites)[] maps =
@@ -197,8 +198,8 @@ Check(Slot(machine) == 1, "wrap to slot 1");
     (0x76FC9,4,-1,[0x2D730,0x2D8DC]), (0x7D984,16,-1,[0x4AB78]),
     (0x7DAFC,144,-1,[0x445A6]), (0x7DB98,144,-1,[0x44598]),
     (0x7D9AC,192,-1,[0x443C2]), (0x7D994,24,-1,[0x44356]),
-    (0x7B674,12,127,[0x43726]), (0x79F74,12,-1,[0x43736]),
-    (0x7955E,12,129,[0x43746]), (0x79F10,12,-1,[0x43756]),
+    (0x7B674,12,127,[0x43726]), (0x79F74,12,fw06 ? 183 : -1,[0x43736]),
+    (0x7955E,12,129,[0x43746]), (0x79F10,12,fw06 ? 185 : -1,[0x43756]),
     (0x77CA7,6,-1,[0x437E6]), (0x77C9B,6,-1,[0x43806])
 ];
 

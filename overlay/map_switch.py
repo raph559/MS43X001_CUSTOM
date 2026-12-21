@@ -58,6 +58,15 @@ TABLES = (
     Table("n_min_accin_puc", 0x77C9B, 6, (0x43806,), None),
 )
 
+# Firmware 0.6 adds live overlay rows for two idle curves that 0.5 hooked before the call.
+FW06_ROWS = {"dri_n_sp_is": 183, "dri_acin_n_sp_is": 185}
+
+
+def tables(fw06=False):
+    if not fw06:
+        return TABLES
+    return tuple(t._replace(row=FW06_ROWS[t.name]) if t.name in FW06_ROWS else t for t in TABLES)
+
 # Original one-byte calibration read, instruction and original call site.
 DIRECT = (
     (0x70BFD, "MOVB RL3", 0x301FE),
@@ -71,10 +80,10 @@ DIRECT = (
 )
 
 
-def layout():
+def layout(fw06=False):
     """Interleaved pairs of full, unscaled HRT tables. Slot 1 is the donor."""
     position = 0x71480
-    for table in TABLES:
+    for table in tables(fw06):
         yield table, (table.address, position, position + table.size)
         position += 2 * table.size
     if position != CAL[1]:
@@ -103,11 +112,11 @@ def initialise(image, mode):
             image[position:position + table.size] = image[origin:origin + table.size]
 
 
-def hooks():
-    """Only add a pointer hook where FW 0.4 does not own the reader."""
+def hooks(fw06=False):
+    """Only add a pointer hook where the live overlay does not own the reader."""
     yield 0x55474, "hrt_tick", 4
     yield 0x55498, "hrt_tacho", 4
-    for table in TABLES:
+    for table in tables(fw06):
         if table.row is None:
             for site in table.sites:
                 yield site, "hrt_" + table.name, 8
@@ -145,17 +154,18 @@ def _read_byte(instruction, address):
     yield f"        {instruction}, 0{address & 0x3FFF:04X}h"
 
 
-def readers():
+def readers(fw06=False):
     """One definition for ROM pointers, firmware stubs, DS2 load and watch."""
+    active_tables = tables(fw06)
     yield "hrt_by_index:"
-    for table in TABLES:
+    for table in active_tables:
         if table.row is not None:
             yield f"        CMP     R2, #{table.row}"
             yield f"        JMPA    Z, hrt_{table.name}"
     yield "        RETS"
-    for table, addresses in layout():
+    for table, addresses in layout(fw06):
         name = "hrt_" + table.name
-        if table.row in (127, 129):
+        if table.row in (127, 129, 183, 185):
             # The word stubs can also arrive with a RAM or non-catalogue pointer.
             yield f"hrt_word{table.row}:"
             yield f"        CMP     R12, #0{table.address & 0x3FFF:04X}h"
@@ -179,7 +189,7 @@ def readers():
     yield '        IF      $ > 0AFCE4h'
     yield '        ERROR   "HRT integration exceeds blank program space"'
     yield '        ENDIF'
-    for address, name, size in hooks():
+    for address, name, size in hooks(fw06):
         yield f"        ORG     0{address + 0x80000:05X}h"
         yield f"        CALLS   0Ah, {name} & 0FFFFh"
         if size == 8:
