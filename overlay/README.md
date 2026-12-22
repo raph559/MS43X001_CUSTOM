@@ -49,6 +49,10 @@ it. **Firmware `0.6` is the default.** Use a fresh, unpatched input for each ver
     `ip_iga_tqr__n__maf` (191), `ip_iga_tqr_amt__n__maf` (192)
   - Tip-in & fast wall-film transients: `ip_ti_pvs__pvs__n` (193), `ip_ti_pvs_cr_ae__n` (194),
     `ip_ti_pvs_cr_pur__n` (195), `ip_ti_cr_pos_fast_wf__n` (196), `ip_ti_cr_neg_fast_wf__n` (197)
+
+  `ip_tqi_pvs__n__pvs` and `ip_pvs_tqi__n__tqi` set how the pedal becomes torque and throttle. The ECU and the
+  app check where an edit goes, not its values, and a large change can trip the ECU's own torque monitoring.
+  Start with small steps and the car stationary.
 - **Three-slot map switching (`0.5` and `0.6`)** checks 21 (`0.5`) or 19 (`0.6`, where IDs `183` and `185` move onto
   live hooks) map-switch hook sites and reserves erased space at `0x2E5F0..0x2FCE3` for switch code and `0x71400..0x7219F` for
   settings and the two additional calibration banks. See [Three-slot map switching](../docs/map-switch.md) for the
