@@ -23,7 +23,9 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 ## Choose a firmware version
 
-**Firmware 0.6** is the default build (`--version 0.6`, or omit `--version`). Pair it with **MS43 Tuner v0.6.0** (Windows & Android). From `0.4` on, the firmware, app and emulator share version numbers.
+**Firmware 0.6** is the default build (`--version 0.6`, or omit `--version`). Pair it with **MS43 Tuner 0.6** ([releases](https://github.com/raph559/MS43_TUNER/releases), Windows & Android): older versions of the app do not recognise it. From `0.4` on, the firmware, app and emulator share version numbers.
+
+Firmware 0.6 has only run in [MS43_EMULATOR](https://github.com/raph559/MS43_EMULATOR) so far. Firmware 0.4 has also run on my car and on a physical bench ECU, and the map switch of 0.5 on a bench ECU.
 
 | Build option | Catalogue | Live RAM | What it includes |
 |---|---|---|---|
@@ -40,7 +42,7 @@ Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/map-
 
 | Feature | What it does |
 |:---|:---|
-| **Three-slot map switch** | Switch between 3 independent calibration slots (18 maps + 24 constants each) on the fly via steering-wheel cruise `+/-` buttons (default) or stationary brake + throttle (`--map-switch pedal`), with tachometer preview and full slot-aware live tuning in MS43 Tuner v0.6.0. |
+| **Three-slot map switch** | Switch between 3 independent calibration slots (18 maps + 24 constants each) on the fly via steering-wheel cruise `+/-` buttons (default) or stationary brake + throttle (`--map-switch pedal`), with tachometer preview and full slot-aware live tuning in MS43 Tuner 0.6. |
 | **Live maps** | Pick ignition, AFR target, VANOS, VE, idle load compensation, ICV-delete throttle, torque management, wall-film transients and other maps (150+ of them, plus 4-tier sparse VE zones) in MS43 Tuner. The ECU copies them to RAM and reads them from there; your edits go over DS2 on the K-line. Switch between the edited and the flashed values at once to compare them. |
 | **Live settings** | The rev limiter (rpm, hysteresis, fuel or ignition cut), and MS43X001's own launch control, no-lift shift and rolling anti-lag. |
 | **Pops & bangs** | On lift-off in gear, holds off the overrun fuel cut for a set time with a late spark, a set AFR and a little throttle. Duration, angle, opening, AFR and the minimum rpm, coolant and speed are all settings. |
@@ -87,7 +89,7 @@ python -I build_overlay.py path/to/your_ms43x001.bin --map-switch none
 ```
 
 This creates `your_ms43x001-live-overlay-v0_6.bin` (and a matching 3-slot `.xdf` when `--xdf` is passed) next to the original. Flash the result with MS4X
-Flasher (full 512 KiB write), then open it in **MS43 Tuner v0.6.0**: the Live tuning and Fun tabs detect Firmware `0.6` and track the active slot automatically. Older builds (`--version 0.5`, `0.4`, `11`, `10.5`, `10.4`) remain available; all options and checks are documented in [overlay/README.md](overlay/README.md).
+Flasher (full 512 KiB write), then open it in **MS43 Tuner 0.6**: the Live tuning and Fun tabs detect Firmware `0.6` and track the active slot automatically. Older builds (`--version 0.5`, `0.4`, `11`, `10.5`, `10.4`) remain available; all options and checks are documented in [overlay/README.md](overlay/README.md).
 
 The build refuses a bin whose program is not a supported MS43X001, a bin that is already patched, and any write
 outside the [allowed regions](overlay/README.md#what-the-build-changes).

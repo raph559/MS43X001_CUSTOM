@@ -40,8 +40,8 @@ it. **Firmware `0.6` is the default.** Use a fresh, unpatched input for each ver
 - Firmware 0.4, 0.5 and 0.6 add 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
   and 4 dev-CAN fences), reserve IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and place the
   2,176 B CRC-32 tables in erased flash at `0x2DD70..0x2E5EF` (`0A:DD70`).
-- **Firmware 0.6** (default, `LTOV` 11.2, magic `0xC0DD`) adds 15 new live-tunable tables (IDs `183..197`, 198
-  catalogue entries, 28-byte presence bitmap):
+- **Firmware 0.6** (default) adds 15 new live-tunable tables (IDs `183..197`, 198 catalogue entries, 28-byte
+  presence bitmap):
   - Idle / load compensation: `ip_dri_n_sp_is__tco` (183), `ip_isapwm_dri__tco` (184), `ip_dri_acin_n_sp_is__tco` (185),
     `ip_isapwm_acin__tco` (186), `ip_isapwm_dri_acin__tco` (187)
   - ICV delete: `ip_pvs_isa_isapwm__isapwm` (188)
@@ -93,7 +93,7 @@ python -I build_overlay.py YOUR.bin --version 10.4
 - The build prints the result's program identity (SHA-256 of the program code, excluding calibration).
   Include the version and identity when reporting a problem.
 
-Flash the result with MS4X Flasher (full 512 KiB write). **MS43 Tuner v0.6.0** detects Firmware `0.6`
+Flash the result with MS4X Flasher (full 512 KiB write). **MS43 Tuner 0.6** detects Firmware `0.6`
 and its three-slot layout automatically on Windows and Android.
 
 ## Verification

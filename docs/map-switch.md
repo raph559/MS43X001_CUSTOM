@@ -66,7 +66,7 @@ the selected flash bank while the catalogue keeps its canonical addresses. Live 
 | RAM `0x41AB8..0x41AC5` | 14 bytes outside the live pools. The first little-endian word is `A500`, `A501` or `A502` for slots 1, 2 or 3. Invalid state falls back to slot 1. |
 
 On Firmware `0.5`, the `LTOV` wire protocol is 11.1 (`C0DC` magic); on Firmware `0.6`, it is 11.2 (`C0DD` magic,
-28-byte presence bitmap). In both builds the `H4SW` marker moves the code start to `0C:B55C`. **MS43 Tuner v0.6.0**
+28-byte presence bitmap). In both builds the `H4SW` marker moves the code start to `0C:B55C`. **MS43 Tuner 0.6**
 (Windows and Android) detects `H4SW` automatically on both Firmware `0.5` and `0.6`, reads per-slot baselines and limiter
 hysteresis, binds `6D 0A` sessions to the active slot, reloads automatically on slot switches, and routes
 Copy-to-Tune and Android calibration writes to the active slot's bank. Earlier clients without `H4SW`
@@ -106,8 +106,9 @@ wheel pulses at zero and 1,000 RPM in both directions, including cruise cancella
 
 ### Physical bench results
 
-Both tests used one isolated 8 KiB M54B25 MS43 running the bench build
-(`d2ead922a89752d3fe7229299b77a4b97b38444fc02c22d6604380fdbcbd8883`).
+Both tests used one isolated 8 KiB M54B25 MS43 running the firmware 0.5 bench build
+(`d2ead922a89752d3fe7229299b77a4b97b38444fc02c22d6604380fdbcbd8883`). They have not been repeated with
+firmware 0.6.
 The three profiles were identical. Only the emulator exercised differing values across banks.
 
 **Steering-wheel input at 0 RPM.** On 16 December 2026 an ESP32 sent simulated button pulses to
