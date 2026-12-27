@@ -25,7 +25,7 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 **Firmware 0.6.1** is the default build (`--version 0.6.1`, or omit `--version`). Pair it with **MS43 Tuner 0.6.1** ([releases](https://github.com/raph559/MS43_TUNER/releases), Windows & Android): older versions of the app do not recognise it. From `0.4` on, the firmware, app and emulator share version numbers.
 
-Firmware 0.6.1 has run in [MS43_EMULATOR](https://github.com/raph559/MS43_EMULATOR) only. Firmware 0.6 has run in the emulator and on a real ECU. Firmware 0.4 has also run on my car and on a physical bench ECU, and the map switch of 0.5 on a bench ECU.
+Firmware 0.6 and 0.6.1 have run in [MS43_EMULATOR](https://github.com/raph559/MS43_EMULATOR) and on a real ECU. Firmware 0.4 has also run on my car and on a physical bench ECU, and the map switch of 0.5 on a bench ECU.
 
 | Build option | Catalogue | Live RAM | What it includes |
 |---|---|---|---|
