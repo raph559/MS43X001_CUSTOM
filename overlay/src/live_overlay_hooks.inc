@@ -437,3 +437,14 @@
         ORG     0C5628h
         CALLS   0Ch, v06_map197 & 0FFFFh
         ENDIF
+
+        IFDEF   FW061
+        ORG     0B3AD8h
+        CALLS   0Ch, v061_map198 & 0FFFFh
+        ORG     0B3B04h
+        CALLS   0Ch, v061_map199 & 0FFFFh
+        ORG     0B3AE8h
+        CALLS   0Ch, v061_map200 & 0FFFFh
+        ORG     0B3B14h
+        CALLS   0Ch, v061_map201 & 0FFFFh
+        ENDIF

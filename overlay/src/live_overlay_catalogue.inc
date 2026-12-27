@@ -211,6 +211,12 @@ tables:
         DW      001Eh, 00D2Eh, 8, 0 ; 195 ip_ti_pvs_cr_pur__n
         DW      001Eh, 00B2Bh, 8, 0 ; 196 ip_ti_cr_pos_fast_wf__n
         DW      001Eh, 00B23h, 8, 0 ; 197 ip_ti_cr_neg_fast_wf__n
+        IFDEF   FW061
+        DW      001Dh, 0235Ch, 16, 0 ; 198 ip_cam_sp_ron98_in_fl__n
+        DW      001Dh, 02268h, 16, 0 ; 199 ip_cam_sp_ron98_ex_fl__n
+        DW      001Dh, 02174h, 16, 0 ; 200 ip_cam_sp_e85_in_fl__n
+        DW      001Dh, 02080h, 16, 0 ; 201 ip_cam_sp_e85_ex_fl__n
+        ENDIF
         ENDIF
         ENDIF
         ENDIF

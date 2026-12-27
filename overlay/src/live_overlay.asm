@@ -15,9 +15,15 @@
         IFDEF   FW04
 OVL_VERSION     EQU     11
         IFDEF   FW06
+        IFDEF   FW061
+N_TABLES        EQU     202
+HEADER_VERSION  EQU     030Bh           ; the high byte is the minor (protocol 11.3 / Firmware 0.6.1)
+MAGIC           EQU     0C0DEh
+        ELSE
 N_TABLES        EQU     198
 HEADER_VERSION  EQU     020Bh           ; the high byte is the minor (protocol 11.2 / Firmware 0.6)
 MAGIC           EQU     0C0DDh
+        ENDIF
 W_BITMAP        EQU     0E7A8h          ; 28-byte allocation presence index, only with overflow records
 BITMAP_BYTES    EQU     28
 MAX_OVERFLOW    EQU     48
@@ -153,6 +159,9 @@ code_start:
         INCLUDE "live_overlay_v04_ve.inc"
         IFDEF   FW06
         INCLUDE "live_overlay_v06_maps.inc"
+        IFDEF   FW061
+        INCLUDE "live_overlay_v061_maps.inc"
+        ENDIF
         ENDIF
 fence_rets:
         RETS                            ; the fenced second-CAN entries
