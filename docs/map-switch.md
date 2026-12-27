@@ -1,6 +1,6 @@
-# Three-slot map switching (Firmware 0.5 and 0.6)
+# Three-slot map switching (Firmware 0.5 and later)
 
-**Firmware 0.5 and 0.6** integrate [HRT Performance's three-slot map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199)
+**Firmware 0.5, 0.6 and 0.6.1** integrate [HRT Performance's three-slot map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199)
 on top of the [1,264 B live overlay and 4-tier sparse VE zones](live-overlay-0.4.md). The three slots start with identical values. Slot 1 uses
 the donor. Slots 2 and 3 each get copies of 18 tables and 24 one-byte constants. VE tables and the
 remaining calibration stay shared. Selecting a slot changes which values the ECU reads without writing
@@ -12,20 +12,20 @@ Use a fresh, supported 512 KiB MS43X001 M54B25 donor and the [normal build tools
 The builder integrates the readers and hooks in one pass. Do not apply a separate patcher to either image.
 
 ```sh
-# Firmware 0.6 (default: 15 new live tables + steering-wheel cruise +/- controls)
+# Firmware 0.6.1 (default, with steering-wheel cruise +/- controls)
 python -I overlay/build_overlay.py YOUR.bin --out live.bin
 
-# Firmware 0.6 with stationary brake + accelerator pedal controls
+# Firmware 0.6.1 with stationary brake + accelerator pedal controls
 python -I overlay/build_overlay.py YOUR.bin --map-switch pedal --out pedal.bin
 
 # Isolated bench build (steering-wheel controls + diagnostic 6D 0D slot selector)
 python -I overlay/build_overlay.py YOUR.bin --bench-select --out bench.bin
 ```
 
-`--version 0.6` is the default and includes steering-wheel (`live`) switching out of the box; pass
-`--map-switch pedal` for cars without cruise buttons, or `--map-switch none` for a single-slot Firmware 0.6 build.
+`--version 0.6.1` is the default and includes steering-wheel (`live`) switching out of the box; pass
+`--map-switch pedal` for cars without cruise buttons, or `--map-switch none` for a single-slot build.
 Keep `--bench-select` on an isolated bench only.
-Passing `--version 0.5` builds the previous 183-table three-slot firmware; `--version 0.4` builds the single-slot 183-table firmware (`--version 0.4 --map-switch live|pedal` remains supported as an alias).
+Passing `--version 0.6` builds the previous 198-table firmware with the same switch; `--version 0.5` builds the 183-table three-slot firmware; `--version 0.4` builds the single-slot 183-table firmware (`--version 0.4 --map-switch live|pedal` remains supported as an alias).
 Add `--xdf BASE.xdf` to generate a matching definition beside the output, or also set `--xdf-out OUT.xdf`.
 Supply your own MS4X MS43X001 512K XDF with base `0x70000`. Inputs and outputs must be separate files.
 
@@ -54,23 +54,24 @@ and open a fresh session before editing. A preview alone does none of this.
 The [layout](../overlay/map_switch.py) defines the exact addresses and shared fields. On Firmware `0.5`,
 eight of the 18 switched tables have live hooks and ten switch in flash only (183 catalogue entries). On
 Firmware `0.6`, `ip_dri_n_sp_is__tco` (ID 183) and `ip_dri_acin_n_sp_is__tco` (ID 185) also gain live hooks,
-so ten of the 18 switched tables are live-tunable and eight switch in flash only (198 catalogue entries).
+so ten of the 18 switched tables are live-tunable and eight switch in flash only (198 catalogue entries). Firmware
+`0.6.1` keeps those ten and adds the four full-load VANOS curves (202 catalogue entries), shared by the three slots.
 All live-hooked switched tables keep the live RAM copy first in the lookup order; DS2 loads and watches use
 the selected flash bank while the catalogue keeps its canonical addresses. Live RAM stays at 1,264 bytes.
 
 | Location | Purpose |
 |---|---|
-| File `0x2E5F0..0x2FCE3` | Reserved erased program range after the 0.4 CRC tables. The builder checks 21 (`0.5`) or 19 (`0.6`) additional sites against [write_list.json](../overlay/write_list.json). |
+| File `0x2E5F0..0x2FCE3` | Reserved erased program range after the 0.4 CRC tables. The builder checks 21 (`0.5`) or 19 (from `0.6` on) additional sites against [write_list.json](../overlay/write_list.json). |
 | File `0x71400..0x7219F` | Erased calibration range for settings, two scalar banks, a marker and paired table copies starting at `0x71480`. |
 | File `0x4B554` and `0x71470` | Eight bytes each. ASCII `H4SW`, layout `01`, mode `01` (pedal), `02` (live) or `82` (bench), followed by `B8 9A`. |
 | RAM `0x41AB8..0x41AC5` | 14 bytes outside the live pools. The first little-endian word is `A500`, `A501` or `A502` for slots 1, 2 or 3. Invalid state falls back to slot 1. |
 
 On Firmware `0.5`, the `LTOV` wire protocol is 11.1 (`C0DC` magic); on Firmware `0.6`, it is 11.2 (`C0DD` magic,
-28-byte presence bitmap). In both builds the `H4SW` marker moves the code start to `0C:B55C`. **MS43 Tuner 0.6**
-(Windows and Android) detects `H4SW` automatically on both Firmware `0.5` and `0.6`, reads per-slot baselines and limiter
-hysteresis, binds `6D 0A` sessions to the active slot, reloads automatically on slot switches, and routes
-Copy-to-Tune and Android calibration writes to the active slot's bank. Earlier clients without `H4SW`
-support stay restricted to Slot 1 or reject the header.
+28-byte presence bitmap); on Firmware `0.6.1`, it is 11.3 (`C0DE` magic, the same bitmap). In every build the
+`H4SW` marker moves the code start to `0C:B55C`. **MS43 Tuner 0.6.1** (Windows and Android) detects `H4SW`
+automatically on Firmware `0.5` and later, reads per-slot baselines and limiter hysteresis, binds `6D 0A` sessions
+to the active slot, reloads automatically on slot switches, and routes Copy-to-Tune and Android calibration writes
+to the active slot's bank. Earlier clients without `H4SW` support stay restricted to Slot 1 or reject the header.
 
 - `6D 0A` accepts the usual four-byte nonzero session followed by a one-byte expected slot (1–3).
   The expected slot must match the current one. Omitting the slot requests slot 1 only.
@@ -108,7 +109,7 @@ wheel pulses at zero and 1,000 RPM in both directions, including cruise cancella
 
 Both tests used one isolated 8 KiB M54B25 MS43 running the firmware 0.5 bench build
 (`d2ead922a89752d3fe7229299b77a4b97b38444fc02c22d6604380fdbcbd8883`). They have not been repeated with
-firmware 0.6.
+firmware 0.6 or 0.6.1.
 The three profiles were identical. Only the emulator exercised differing values across banks.
 
 **Steering-wheel input at 0 RPM.** On 16 December 2026 an ESP32 sent simulated button pulses to
