@@ -50,9 +50,11 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(image[three], image[one])
 
     def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
-        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303)):
+        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303),
+                               ("0.6.1", 307)):
             self.assertEqual(len(builder.hook_sites(version)), count)
         self.assertEqual(len(builder.hook_sites("0.6", map_switch=False)), 284)
+        self.assertEqual(len(builder.hook_sites("0.6.1", map_switch=False)), 288)
         ordinary = builder.hook_sites("0.4")
         combined = builder.hook_sites("0.5")
         self.assertEqual(combined.keys(), builder.hook_sites("0.4", map_switch=True).keys())
@@ -69,17 +71,23 @@ class LayoutTests(unittest.TestCase):
                 for site in table.sites:
                     self.assertNotIn(site, additions)
                     self.assertIn(site + 8, ordinary)
-        fw06_single = builder.hook_sites("0.6", map_switch=False)
-        fw06_combined = builder.hook_sites("0.6", map_switch=True)
-        fw06_additions = fw06_combined.keys() - fw06_single.keys()
         fw06_hooks = list(map_switch.hooks(fw06=True))
-        self.assertEqual(len(fw06_additions), 19)
-        self.assertCountEqual(fw06_additions, [site for site, _, _ in fw06_hooks])
-        for table in map_switch.tables(fw06=True):
-            if table.row is not None:
-                for site in table.sites:
-                    self.assertNotIn(site, fw06_additions)
-                    self.assertIn(site + 8, fw06_single)
+        for version in ("0.6", "0.6.1"):
+            fw06_single = builder.hook_sites(version, map_switch=False)
+            fw06_combined = builder.hook_sites(version, map_switch=True)
+            fw06_additions = fw06_combined.keys() - fw06_single.keys()
+            self.assertEqual(len(fw06_additions), 19)
+            self.assertCountEqual(fw06_additions, [site for site, _, _ in fw06_hooks])
+            for table in map_switch.tables(fw06=True):
+                if table.row is not None:
+                    for site in table.sites:
+                        self.assertNotIn(site, fw06_additions)
+                        self.assertIn(site + 8, fw06_single)
+        # 0.6.1 only adds sites: everything 0.6 replaces stays as it was.
+        for switched in (False, True):
+            before, after = (builder.hook_sites(v, map_switch=switched) for v in ("0.6", "0.6.1"))
+            self.assertEqual(before, {site: row for site, row in after.items() if site in before})
+            self.assertEqual(after.keys() - before.keys(), {0x33AD8, 0x33AE8, 0x33B04, 0x33B14})
 
 
 class DefinitionTests(unittest.TestCase):
@@ -124,16 +132,20 @@ class SwitchBuildTests(unittest.TestCase):
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
             "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
-        # Default invocation (no --version, no --map-switch) produces firmware 0.6 live.
-        default_result = self.build(None, None)
-        self.assertEqual(default_result.returncode, 0, default_result.stderr)
-        default_image = self.dest.read_bytes()
-        self.assertEqual(builder.identity(default_image), "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")
-        self.assertEqual(default_image[0x4B544:0x4B54C], b"LTOV\x0b\x02\x5c\xb5")
-        self.assertEqual(default_image[0x4B550:0x4B554], struct.pack("<HH", 198, 0xC0DD))
-        for site in [0x2C648, 0x3D402, 0x43726, 0x43736, 0x43746, 0x43756]:
-            self.assertEqual(default_image[site:site+8], self.original[site:site+8])
-            self.assertEqual(default_image[site+8:site+10], b"\xda\x0c")
+        # Default invocation (no --version, no --map-switch) produces firmware 0.6.1 live.
+        for version, minor, entries, magic, identity in (
+                (None, 3, 202, 0xC0DE, "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
+                ("0.6", 2, 198, 0xC0DD, "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")):
+            with self.subTest(version=version):
+                default_result = self.build(None, version)
+                self.assertEqual(default_result.returncode, 0, default_result.stderr)
+                default_image = self.dest.read_bytes()
+                self.assertEqual(builder.identity(default_image), identity)
+                self.assertEqual(default_image[0x4B544:0x4B54C], b"LTOV\x0b" + bytes([minor]) + b"\x5c\xb5")
+                self.assertEqual(default_image[0x4B550:0x4B554], struct.pack("<HH", entries, magic))
+                for site in [0x2C648, 0x3D402, 0x43726, 0x43736, 0x43746, 0x43756]:
+                    self.assertEqual(default_image[site:site+8], self.original[site:site+8])
+                    self.assertEqual(default_image[site+8:site+10], b"\xda\x0c")
 
         for mode, (code, identity) in identities.items():
             with self.subTest(mode=mode):
@@ -179,7 +191,7 @@ class SwitchBuildTests(unittest.TestCase):
 
     def test_requires_fw05_or_fw04_and_free_calibration(self):
         for version in ("10.4", "10.5", "11"):
-            self.assertIn("requires --version 0.6", self.build("pedal", version).stderr)
+            self.assertIn("requires --version 0.6.1", self.build("pedal", version).stderr)
             self.assertFalse(self.dest.exists())
         for address in (0x71400, 0x71410, 0x71470, 0x7219F):
             data = bytearray(self.original)
@@ -202,22 +214,27 @@ class SwitchBuildTests(unittest.TestCase):
             self.assertEqual(image[address:address+8], b"H4SW\x01\x82\xb8\x9a")
         self.assertTrue(builder.ms43_checksums.check(image))
 
-        result06 = self.build(None, "0.6", "--bench-select")
-        self.assertEqual(result06.returncode, 0, result06.stderr)
-        image06 = self.dest.read_bytes()
-        self.assertEqual(builder.identity(image06),
-                         "d7c24b5c198019806f16b0476fc6cb965b5a183edd87476863fffa85c59a2741")
-        for address in (0x4B554, 0x71470):
-            self.assertEqual(image06[address:address+8], b"H4SW\x01\x82\xb8\x9a")
-        self.assertTrue(builder.ms43_checksums.check(image06))
-
-        single06 = self.build("none", "0.6")
-        self.assertEqual(single06.returncode, 0, single06.stderr)
-        image_single = self.dest.read_bytes()
-        self.assertEqual(builder.identity(image_single),
-                         "806af58bf0d988cbe8aeba834496172644764ed903f5fcafda76f68d0e839194")
-        self.assertEqual(image_single[0x4B544:0x4B54C], b"LTOV\x0b\x02\x54\xb5")
-        self.assertTrue(builder.ms43_checksums.check(image_single))
+    def test_firmware_06_and_061_build_every_switch_mode(self):
+        for version, minor, bench, pedal, single in (
+                ("0.6", 2, "d7c24b5c198019806f16b0476fc6cb965b5a183edd87476863fffa85c59a2741",
+                 "0a391a45d51f28329c42e3e47bc17966923c3313ba965c464e917e9ceaf24675",
+                 "806af58bf0d988cbe8aeba834496172644764ed903f5fcafda76f68d0e839194"),
+                ("0.6.1", 3, "8836da0490930e328375d600a22e7b1c8ff9e5b2014ca6ec50237fc8e5d98e31",
+                 "0a540a4646bb61224fe24e22c66c78f270522c867696b0a51e690d5852234979",
+                 "a4f89ae78bf7dfcf94bb6a77575b729a1c0ade35d64fc460c556edd8af85d345")):
+            for mode, options, code, identity in ((None, ("--bench-select",), 0x82, bench), ("pedal", (), 1, pedal),
+                                                  ("none", (), None, single)):
+                with self.subTest(version=version, mode=mode, options=options):
+                    result = self.build(mode, version, *options)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    image = self.dest.read_bytes()
+                    self.assertEqual(builder.identity(image), identity)
+                    start = 0x54 if code is None else 0x5C
+                    self.assertEqual(image[0x4B544:0x4B54C], b"LTOV\x0b" + bytes([minor, start, 0xB5]))
+                    if code is not None:
+                        for address in (0x4B554, 0x71470):
+                            self.assertEqual(image[address:address+8], b"H4SW\x01" + bytes([code]) + b"\xb8\x9a")
+                    self.assertTrue(builder.ms43_checksums.check(image))
 
     @unittest.skipUnless(os.getenv("MS43_X001_XDF"), "Set MS43_X001_XDF to the MS4X 512K definition")
     def test_xdf_clones_are_addressed_and_keep_original_axes(self):
