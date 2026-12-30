@@ -1,6 +1,11 @@
 ; V10's state (docs/live-overlay-v10.md): pool A logical 668..679, through DPP2, and FDF8 bits 7..13; FDF8.14 and
 ; FDF8.15 belong to the car file.
-                                        ; 09F9Ch: free
+        IFDEF   FW065
+BLIP_FRESH      EQU     09F9Ch          ; 0 before ASC1, FB..FF valid for 1..5 more passes, other values stale
+BLIP_SPEED      EQU     09F9Dh          ; selected once per clutch-in pass, km/h, zero inhibits the blip
+        ELSE
+BLIP_SPEED      EQU     0847Fh          ; through 0.6.1 use the original wired speed
+        ENDIF
 BLIP_ADD        EQU     09F9Eh          ; word: the blip's throttle addition now, 86A4 units
 BLIP_LEFT       EQU     09FA0h          ; word: 10 ms ticks left in the blip
 BLIP_SPK        EQU     09FA2h          ; byte: while a blip runs, the spark angle it wrote last, E2B5's encoding, FFh

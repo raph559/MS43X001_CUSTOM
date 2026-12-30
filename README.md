@@ -10,8 +10,8 @@ It lets [MS43 Tuner](https://github.com/raph559/MS43_TUNER) send maps and settin
 K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-[![Default: 0.6.1](https://img.shields.io/badge/firmware-0.6.1-orange.svg)](overlay)
-[![Firmware: MS43X001](https://img.shields.io/badge/firmware-MS43X001%20(M54B25)-555.svg)](#compatibility)
+[![Default: 0.6.5](https://img.shields.io/badge/firmware-0.6.5-orange.svg)](overlay)
+[![Firmware: MS43X001](https://img.shields.io/badge/firmware-MS43X001%20(B22%2FB25%2FB30)-555.svg)](#compatibility)
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on%20Ko--fi-343B45?logo=kofi&logoColor=FF5E5B)](https://ko-fi.com/raph559)
 
 [What it adds](#what-it-adds) · [How it works](#how-it-works) · [Build your bin](#build-your-bin) · [Compatibility](#compatibility) · [Repository](#whats-in-this-repository) · [Buy me a coffee](#buy-me-a-coffee)
@@ -23,11 +23,12 @@ K-line, and adds pops & bangs on lift-off and an automatic downshift blip.
 
 ## Choose a firmware version
 
-**Firmware 0.6.1** is the default build (`--version 0.6.1`, or omit `--version`). Pair it with **MS43 Tuner 0.6.1** ([releases](https://github.com/raph559/MS43_TUNER/releases), Windows & Android): older versions of the app do not recognise it. From `0.4` on, the firmware, app and emulator share version numbers.
+**Firmware 0.6.5** is the default build. It requires MS43 Tuner 0.6.5 on Windows or Android. From `0.4` on, the firmware, app and emulator share version numbers.
 
 | Build option | Catalogue | Live RAM | What it includes |
 |---|---|---|---|
-| **Default or `--version 0.6.1`** | 202 entries | 1,264 B | **Full-load VANOS curves**, intake and exhaust, RON98 and E85, live on top of everything in 0.6 |
+| **Default or `--version 0.6.5`** | 203 entries | 1,264 B | Auto-Blip follows falling CAN speed, fixed boost PWM per slot, corrected air accumulation during fuel cut and ambient pressure updates |
+| `--version 0.6.1` | 202 entries | 1,264 B | **Full-load VANOS curves**, intake and exhaust, RON98 and E85, live on top of everything in 0.6 |
 | `--version 0.6` | 198 entries | 1,264 B | **15 new live-tunable tables** (idle load compensation, ICV delete, torque management for 8HP/DCT/auto, tip-in & fast wall-film transients) on top of the three-slot map switch (`H4SW`, steering-wheel cruise `+/-` by default, `--map-switch pedal`, or `--map-switch none`), 1,264 B RAM and 4-tier sparse VE zones. |
 | `--version 0.5` | 183 entries | 1,264 B | **Three-slot map switch** (`H4SW`, steering-wheel cruise `+/-` by default, or `--map-switch pedal` for brake + throttle) on top of 1,264 B RAM and 4-tier sparse VE zones. Integrates [HRT Performance's map switch](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher) (`MIT`), contributed by [@IvanFogel](https://github.com/IvanFogel). |
 | `--version 0.4` | 183 entries | 1,264 B | Reclaims 368 B dev-CAN RAM (Pool A `1,036` B + Pool B `228` B) and adds 4-tier sparse VE zones (`80 / 144 / 208 / 272` B), without map switching |
@@ -45,7 +46,7 @@ Start from an unpatched MS43X001 image with a full 512 KiB flash. See [docs/map-
 | **Live maps** | Pick ignition, AFR target, VANOS (idle, part load and full load), VE, idle load compensation, ICV-delete throttle, torque management, wall-film transients and other maps (150+ of them, plus 4-tier sparse VE zones) in MS43 Tuner. The ECU copies them to RAM and reads them from there; your edits go over DS2 on the K-line. Switch between the edited and the flashed values at once to compare them. |
 | **Live settings** | The rev limiter (rpm, hysteresis, fuel or ignition cut), and MS43X001's own launch control, no-lift shift and rolling anti-lag. |
 | **Pops & bangs** | On lift-off in gear, holds off the overrun fuel cut for a set time with a late spark, a set AFR and a little throttle. Duration, angle, opening, AFR and the minimum rpm, coolant and speed are all settings. |
-| **Downshift blip** | An automatic rev-match on braking downshifts, chosen per gear: the ECU opens the throttle toward the lower gear's rpm, with a spark cap above the target. |
+| **Downshift blip** | Automatic rev matching with a spark cap above the target. In 0.6.5, fresh ASC1 vehicle speed lowers the target during braking. [Speed selection and signal loss](overlay/README.md#auto-blip-speed-in-065) |
 | **Switch triggers** | Pops, the blip and the launch features can follow a switch in the car: cruise control armed, ASC off or A/C on. |
 | **Map watch** | The ECU reports the exact cell it read in the map on the app's screen, for the app's live cursor. |
 
@@ -77,18 +78,18 @@ Assembler, `asl` and `p2hex`). On Windows without a native AS, the build runs it
 git clone https://github.com/raph559/MS43X001_CUSTOM.git
 cd MS43X001_CUSTOM/overlay
 
-# Firmware 0.6.1 (default: full-load VANOS + 0.6's live tables + steering-wheel cruise +/- map switch + 1,264 B RAM + VE zones)
+# Default 0.6.5 build with per-slot fixed boost PWM and steering-wheel map switching
 python -I build_overlay.py path/to/your_ms43x001.bin --xdf path/to/MS43X001.xdf
 
-# Firmware 0.6.1 with stationary brake + throttle pedal map switch (for cars without cruise buttons)
+# Firmware 0.6.5 with stationary brake + throttle pedal map switch (for cars without cruise buttons)
 python -I build_overlay.py path/to/your_ms43x001.bin --map-switch pedal --xdf path/to/MS43X001.xdf
 
-# Firmware 0.6.1 single-slot (no map switch)
+# Firmware 0.6.5 single-slot (no map switch)
 python -I build_overlay.py path/to/your_ms43x001.bin --map-switch none
 ```
 
-This creates `your_ms43x001-live-overlay-v0_6_1.bin` (and a matching 3-slot `.xdf` when `--xdf` is passed) next to the original. Flash the result with MS4X
-Flasher (full 512 KiB write), then open it in **MS43 Tuner 0.6.1**: the Live tuning and Fun tabs detect Firmware `0.6.1` and track the active slot automatically. Older builds (`--version 0.6`, `0.5`, `0.4`, `11`, `10.5`, `10.4`) remain available; all options and checks are documented in [overlay/README.md](overlay/README.md).
+This creates `your_ms43x001-live-overlay-v0_6_5.bin` (and a matching 3-slot `.xdf` when `--xdf` is passed) next to the original. Flash the result with MS4X
+Flasher (full 512 KiB write), then open it in **MS43 Tuner 0.6.5**: the Live tuning and Fun tabs detect Firmware `0.6.5` and track the active slot automatically. Older builds (`--version 0.6.1`, `0.6`, `0.5`, `0.4`, `11`, `10.5`, `10.4`) remain available; all options and checks are documented in [overlay/README.md](overlay/README.md).
 
 The build refuses a bin whose program is not a supported MS43X001, a bin that is already patched, and any write
 outside the [allowed regions](overlay/README.md#what-the-build-changes).
@@ -97,9 +98,11 @@ outside the [allowed regions](overlay/README.md#what-the-build-changes).
 
 | Firmware | Status |
 |:---|:---|
-| MS43X001, October 2025 release, M54B25 | Supported (program identity `32141e63…0d35`) |
-| Other MS43X001 variants (B22, B30, other releases) | Refused until their program is checked: the hooks would land on the wrong code |
+| MS43X001, October 2025 release, M54B22 / M54B25 / M54B30 | Supported when the program identity matches `32141e63…0d35` and all build checks pass |
+| Other MS43X001 program identities | Rejected by the builder |
 | Stock MS430069 family | Not supported |
+
+Use the original calibration for your engine and market. The shared program was found in the E46 EU4 LHD B22, B25 and B30, E39 EU4 LHD B30 and E46 US B30 files.
 
 V10.5 and V11 require erased bytes at `0x71350..0x71377`. Start from the unpatched donor for every build.
 
@@ -107,7 +110,7 @@ V10.5 and V11 require erased bytes at `0x71350..0x71377`. Start from the unpatch
 
 | Path | What |
 |:---|:---|
-| [`overlay/`](overlay) | **Build Firmware 0.6.1 (default), 0.6, 0.5, 0.4, V11, V10.5 or V10.4.** Start here. |
+| [`overlay/`](overlay) | **Build Firmware 0.6.5 (default), 0.6, 0.5, 0.4, V11, V10.5 or V10.4.** Start here. |
 | [`docs/`](docs) | Design, protocol, emulator and bench validation notes |
 
 Earlier versions are in the git history.

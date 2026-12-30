@@ -216,6 +216,9 @@ tables:
         DW      001Dh, 02268h, 16, 0 ; 199 ip_cam_sp_ron98_ex_fl__n
         DW      001Dh, 02174h, 16, 0 ; 200 ip_cam_sp_e85_in_fl__n
         DW      001Dh, 02080h, 16, 0 ; 201 ip_cam_sp_e85_ex_fl__n
+        IFDEF   FW065
+        DW      001Fh, 01994h, 24, 4 ; 202 ip_bc_fixed_pwm__n
+        ENDIF
         ENDIF
         ENDIF
         ENDIF

@@ -363,7 +363,8 @@
    "0.4",
    "0.5",
    "0.6",
-   "0.6.1"
+   "0.6.1",
+   "0.6.5"
   ]
  },
  {
@@ -375,7 +376,8 @@
    "0.4",
    "0.5",
    "0.6",
-   "0.6.1"
+   "0.6.1",
+   "0.6.5"
   ]
  },
  {
@@ -387,7 +389,8 @@
    "0.4",
    "0.5",
    "0.6",
-   "0.6.1"
+   "0.6.1",
+   "0.6.5"
   ]
  },
  {
@@ -1475,7 +1478,12 @@
   "offset": "0x44356",
   "name": "hrt_bc_fixpwm",
   "original": "E6FC9419E6FD1F00",
-  "version": "0.4",
+  "version": [
+   "0.4",
+   "0.5",
+   "0.6",
+   "0.6.1"
+  ],
   "map_switch": true
  },
  {
@@ -1681,5 +1689,36 @@
   "name": "ip_cam_sp_e85_ex_fl__n",
   "original": "DA0D6202",
   "version": "0.6.1"
+ },
+ {
+  "offset": "0x4435E",
+  "name": "ip_bc_fixed_pwm__n",
+  "original": "DA0D2A02",
+  "version": "0.6.5"
+ },
+ {
+  "offset": "0x550E8",
+  "name": "refresh Auto-Blip speed on accepted ASC1",
+  "original": "F6F4F486",
+  "version": "0.6.5"
+ },
+ {
+  "offset": "0x588EE",
+  "name": "reload accumulated air on fuel cut",
+  "original": "8A1613C0",
+  "version": "0.6.5"
+ },
+ {
+  "offset": "0x58908",
+  "name": "refresh ambient pressure below limit",
+  "original": "FD17",
+  "version": "0.6.5"
+ },
+ {
+  "offset": "0x3FD0E",
+  "name": "dual brake switch LC entry on bench",
+  "original": "9A171860",
+  "version": "0.6.5",
+  "bench_lc_brake": true
  }
 ]

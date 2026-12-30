@@ -15,7 +15,7 @@ v10_limits:
         DB      0, 0
         DB      0, 2            ; 140/0 switch: 0 off, 1 always on, 2 cruise ready; or 80h..9Fh, a CAN bit
         DB      1, 3            ; 140/1 signs: 1 while braking, 2 on a tap, 3 either
-        DB      10, 255         ; 140/2 minimum speed, km/h (847F)
+        DB      10, 255         ; 140/2 minimum speed, km/h (BLIP_SPEED)
         DB      63, 187         ; 140/3 maximum rpm, 32 X (807F units)
         DB      3, 30           ; 140/4 maximum time, 0.1 s
         DB      0, 150          ; 140/5 blip opening, 0.2 deg TPS

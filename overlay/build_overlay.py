@@ -1,10 +1,10 @@
 """Build the live-tuning overlay into a copy of your own MS43X001 bin.
 
-    python -I build_overlay.py YOUR.bin [--version {0.6.1,0.6,0.5,0.4,11,10.5,10.4}] [--map-switch {live,pedal,none}] [--xdf BASE.xdf] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
+    python -I build_overlay.py YOUR.bin [--version {0.6.5,0.6.1,0.6,0.5,0.4,11,10.5,10.4}] [--map-switch {live,pedal,none}] [--xdf BASE.xdf] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
 
-Accepts a supported, unpatched 512 KiB MS43X001 image. Firmware 0.6.1 (default)
-includes the 1,264 B live overlay, 4-tier sparse VE zones, 19 additional live
-tables (202 catalogue entries, 28-byte presence bitmap) and three-slot map
+Accepts a supported, unpatched 512 KiB MS43X001 image. Firmware 0.6.5 (default)
+includes the 1,264 B live overlay, 4-tier sparse VE zones, 20 additional live
+tables (203 catalogue entries, 28-byte presence bitmap) and three-slot map
 switch (steering-wheel cruise +/- by default, --map-switch pedal, or
 --map-switch none for single-slot). Changes only the overlay block, checked
 hook sites, checksum words, Fun defaults, relocated CRC-32 tables and (when
@@ -47,10 +47,11 @@ VERSIONS = {
     "0.5": (0x010B, 183, 0xC0DC, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04"]),
     "0.6": (0x020B, 198, 0xC0DD, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06"]),
     "0.6.1": (0x030B, 202, 0xC0DE, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061"]),
+    "0.6.5": (0x040B, 203, 0xC0DF, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061,FW065"]),
 }
-DEFAULT = "0.6.1"
+DEFAULT = "0.6.5"
 # From 0.4 on, each release keeps what the one before it added.
-FW04_ON = ("0.4", "0.5", "0.6", "0.6.1")  # 1,264 B of live RAM, VE zones, CRC tables in erased flash
+FW04_ON = ("0.4", "0.5", "0.6", "0.6.1", "0.6.5")  # 1,264 B of live RAM, VE zones, CRC tables in erased flash
 FW05_ON = FW04_ON[1:]                     # the three-slot map switch by default
 FW06_ON = FW04_ON[2:]                     # its live rows 183 and 185, and --map-switch none
 # These checksum words can change on every build. Recomputing all five checksums
@@ -62,7 +63,7 @@ ALLOWED_WARNING = "page might not be addressable"
 # Program identity: SHA-256 of the program code (file 0x10000..0x4FFE6 and 0x50000..0x70000),
 # which leaves out the boot block, the free block's end and the whole calibration.
 SUPPORTED = {
-    "32141e6358bfbfa0cc58bf6bbab72516f04ea769afbbba67e572923e3bb10d35": "MS43X001 (Oct 2025 release, M54B25)",
+    "32141e6358bfbfa0cc58bf6bbab72516f04ea769afbbba67e572923e3bb10d35": "MS43X001 (Oct 2025 release, shared B22/B25/B30 program)",
 }
 
 
@@ -129,7 +130,7 @@ def assemble(asl_dir, distro, defines, source=SOURCE):
     return base + ".hex"
 
 
-def hook_sites(version, *, map_switch=None):
+def hook_sites(version, *, map_switch=None, bench_lc_brake=False):
     """Match the checked-in write list independently of generated assembly."""
     if map_switch is None:
         map_switch = version in FW05_ON
@@ -137,6 +138,8 @@ def hook_sites(version, *, map_switch=None):
     with open(WRITE_LIST, encoding="utf-8") as file:
         rows = json.load(file)
     for row in rows:
+        if row.get("bench_lc_brake") and not bench_lc_brake:
+            continue
         if row.get("map_switch") and not map_switch:
             continue
         raw_version = row.get("version")
@@ -165,8 +168,10 @@ def records_for(args, defines):
             if path.suffix in (".inc", ".asm"):
                 shutil.copyfile(path, Path(work) / path.name)
         generated = Path(work) / "hrt_readers.inc"
-        generated.write_text("\n".join(map_switch.readers(fw06=(args.version in FW06_ON))) + "\n", encoding="ascii")
+        generated.write_text("\n".join(map_switch.readers(fw06=args.version in FW06_ON, fw065=args.version == "0.6.5")) + "\n", encoding="ascii")
         variants = "HRT_LIVE,HRT_BENCH" if args.bench_select else "HRT_" + args.map_switch.upper()
+        if args.bench_lc_brake:
+            variants += ",BENCH_LC_BRAKE"
         defines = ["-D", defines[1] + ",HRT," + variants]
         return list(read_ihex(assemble(args.asl_dir, args.wsl, defines, str(Path(work) / Path(SOURCE).name))))
 
@@ -182,6 +187,8 @@ def main():
                         help="three-slot map-switch controls (default live from 0.5 on; none disables it from 0.6 on)")
     parser.add_argument("--bench-select", action="store_true",
                         help="isolated bench only, adds a stopped-engine selector to live map switching")
+    parser.add_argument("--bench-lc-brake", action="store_true",
+                        help="0.6.5 isolated bench only: require both brake signals for LC entry instead of the clutch")
     parser.add_argument("--xdf", metavar="BASE.xdf", help="generate a matching three-slot XDF from this MS43X001 512K XDF")
     parser.add_argument("--xdf-out", metavar="OUT.xdf", help="write the XDF here instead of beside the new bin")
     args = parser.parse_args()
@@ -190,17 +197,19 @@ def main():
             fail("--map-switch none is not valid on --version 0.5 (use --version 0.4 or 0.6.1)")
         args.map_switch = None
     elif args.map_switch and args.version not in FW04_ON:
-        fail("--map-switch requires --version 0.6.1, 0.6, 0.5 or 0.4")
+        fail("--map-switch requires --version 0.6.5, 0.6.1, 0.6, 0.5 or 0.4")
     elif args.version in FW05_ON and args.map_switch is None and "--map-switch" not in sys.argv:
         args.map_switch = "live"
     if args.xdf_out and not args.xdf:
         fail("--xdf-out requires --xdf")
     if args.xdf and not args.map_switch:
-        fail("--xdf requires --version 0.6.1/0.6/0.5 with map-switch enabled (or --version 0.4 --map-switch)")
+        fail("--xdf requires --version 0.6.5/0.6.1/0.6/0.5 with map-switch enabled (or --version 0.4 --map-switch)")
     if args.bench_select:
         if args.map_switch != "live":
-            fail("--bench-select requires live map switching (--version 0.6.1/0.6/0.5 or --map-switch live)")
+            fail("--bench-select requires live map switching (--version 0.6.5/0.6.1/0.6/0.5 or --map-switch live)")
         args.map_switch = "bench"
+    if args.bench_lc_brake and not (args.bench_select and args.version == "0.6.5"):
+        fail("--bench-lc-brake requires --version 0.6.5 and --bench-select")
 
     source = open(args.bin, "rb").read()
     if len(source) != SIZE:
@@ -234,6 +243,9 @@ def main():
         allowed.append((map_switch.CAL[0], map_switch.CAL[1] - map_switch.CAL[0]))
     elif args.version in FW06_ON:
         suffix = "-single"
+    if args.bench_lc_brake:
+        suffix += "-brake"
+        print("Isolated bench only: LC uses both brake switches. Do not install in a vehicle.")
     out = args.out or os.path.splitext(args.bin)[0] + "-live-overlay-v" + args.version.replace(".", "_") + suffix + ".bin"
     if os.path.exists(out) and os.path.samefile(out, args.bin):
         fail("--out must not be your bin")
@@ -253,7 +265,7 @@ def main():
             fail(str(exc))
     print("program: %s" % SUPPORTED[program])
 
-    sites = hook_sites(args.version, map_switch=bool(args.map_switch))
+    sites = hook_sites(args.version, map_switch=bool(args.map_switch), bench_lc_brake=args.bench_lc_brake)
     records = [(address & 0x7FFFF, bytes(data)) for address, data in records_for(args, defines)]
     image = bytearray(source)
     written = set()

@@ -448,3 +448,20 @@
         ORG     0B3B14h
         CALLS   0Ch, v061_map201 & 0FFFFh
         ENDIF
+
+        IFDEF   FW065
+        ORG     0C435Eh
+        CALLS   0Ch, v065_map202 & 0FFFFh
+; Only the accepted ASC1 speed store, after the stock receive and validity checks.
+        ORG     0D50E8h
+        JMPS    0Ch, blip_asc1 & 0FFFFh
+; Keep both paths of the 100 ms task on the original sequence of operations.
+        ORG     0D88EEh
+        JB      0FD2Ch.12, 0D8914h
+        ORG     0D8908h
+        JMPR    ULE, 0D8934h
+        IFDEF   BENCH_LC_BRAKE
+        ORG     0BFD0Eh
+        JMPS    0Ch, lc_brake_entry & 0FFFFh
+        ENDIF
+        ENDIF

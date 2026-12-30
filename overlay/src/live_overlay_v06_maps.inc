@@ -77,6 +77,13 @@ v06_dr_no:
         RET
 
 ; Direct 0D:022A curves (IDs 183..188): check incoming R12/R13 against tables[id], then substitute.
+        IFDEF   FW065
+v065_map202:
+        PUSH    0FF10h
+        MOV     [-R0], R2
+        MOV     R2, #202
+        JMPR    UC, v06_direct_022a
+        ENDIF
 v06_map183:
         PUSH    0FF10h
         MOV     [-R0], R2
@@ -132,6 +139,13 @@ v06_d022a_flash:
         MOV     R4, [R0+]
         MOV     R3, [R0+]
         IFDEF   HRT
+        IFDEF   FW065
+        CMP     R2, #202
+        JMPR    NZ, v06_d022a_hrt183
+        CALLS   0Ah, hrt_word202 & 0FFFFh
+        JMPR    UC, v06_d022a_hrt_done
+v06_d022a_hrt183:
+        ENDIF
         CMP     R2, #183
         JMPR    NZ, v06_d022a_hrt185
         CALLS   0Ah, hrt_word183 & 0FFFFh

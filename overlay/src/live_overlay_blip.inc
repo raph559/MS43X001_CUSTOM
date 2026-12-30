@@ -67,15 +67,59 @@ so_done:
 so_can:
         JMPA    UC, can_bit_matches     ; shared with pops and the LC/NLS/RAL triggers; it returns R2
 
+        IFDEF   FW065
+; Stock 0D:50D8..50E8 converts the accepted ASC1 (153h) speed to 128 units per km/h.
+; Refresh even at constant speed. Replay the displaced MOV last, including its flags.
+blip_asc1:
+        MOVB    BLIP_FRESH, 0FF1Eh     ; ONES, FFh
+        MOV     86F4h, R4
+        JMPS    0Dh, 050ECh
+
+; Age the last accepted sample. The stock counter 810B periodically resets even during
+; a continuous outage. Five housekeeping passes cover 10/20 ms senders.
+; Once ASC1 is expected, loss or invalidity must never restore the older, higher target.
+; A car without ASC1 retains wired operation. R3 = freshness before this pass.
+; Changes R3, R4 and PSW.
+BLIP_LAST_FRESH EQU     0FBh
+blip_speed_tick:
+        JB      0FD9Ch.2, bs_asc
+        CMP     R3, #0
+        JMPR    NZ, bs_invalid
+        MOVBZ   R3, 847Fh
+        JMPR    UC, bs_store
+bs_asc:
+        CMP     R3, #BLIP_LAST_FRESH
+        JMPR    ULT, bs_invalid
+        JB      0FDBAh.15, bs_invalid  ; stock ASC1 fault
+        JB      0FD24h.0, bs_invalid   ; speed invalid, even before debounce
+        JB      0FD16h.14, bs_invalid  ; stock speed fault
+        MOV     R3, 86F4h
+        SHR     R3, #7
+        CMP     R3, #255
+        JMPR    UGT, bs_invalid        ; do not truncate a 9-bit speed to a byte
+        MOVBZ   R4, 847Fh
+        CMP     R3, R4
+        JMPR    ULE, bs_store
+        MOV     R3, R4                 ; CAN can only lower the wired speed limit
+        JMPR    UC, bs_store
+bs_invalid:
+        MOV     R3, #1
+        MOVB    BLIP_FRESH, RL3
+        MOV     R3, #0                 ; group 140/2 is clamped to at least 10 km/h
+bs_store:
+        MOVB    BLIP_SPEED, RL3
+        RET
+        ENDIF
+
 ; R5 = the gear just left (2..5). Return R4 = the next gear down's rpm at the road speed in 807F units (32 rpm),
-; capped at the maximum rpm: 847F x (142 byte gear - 2, 0.5 rpm per km/h) / 64, multiplied by shifts (no MD
+; capped at the maximum rpm: BLIP_SPEED x (142 byte gear - 2, 0.5 rpm per km/h) / 64, multiplied by shifts (no MD
 ; register, as pops). Changes R2, R3 and PSW; preserves R5.
 blip_target:
         MOV     R2, #142
         MOV     R3, R5
         SUB     R3, #2
         CALLA   UC, v10_setting
-        MOVBZ   R3, 847Fh
+        MOVBZ   R3, BLIP_SPEED
         MOV     R2, #0
 bg_mul:
         JNB     R3.0, bg_next
@@ -149,6 +193,13 @@ blip_end:
 
 ; Preserves R2, R5 and R6; changes R3, R4 and PSW (housekeeping saves R3 and R4).
 blip_tick:
+        IFDEF   FW065
+        MOVBZ   R3, BLIP_FRESH
+        CMP     R3, #BLIP_LAST_FRESH
+        JMPR    ULT, bt_aged
+        ADDB    BLIP_FRESH, 0FF1Eh     ; add ONES (-1), even with the clutch up
+bt_aged:
+        ENDIF
         MOV     [-R0], R2
         MOV     [-R0], R5
         MOV     [-R0], R6
@@ -160,6 +211,9 @@ blip_tick:
         BCLR    BLIP_TAPPING
         JMPA    UC, bt_done
 bt_clutch:
+        IFDEF   FW065
+        CALLA   UC, blip_speed_tick
+        ENDIF
         MOVB    RL4, BLIP_CL            ; 2. the clutch is in: count it, up to 255
         CMPB    RL4, #255
         JMPA    Z, bt_counted
@@ -221,7 +275,7 @@ bt_start:                               ; 5. the pedal is released: every condit
         MOV     R2, #140
         MOV     R3, #2
         CALLA   UC, v10_setting
-        MOVBZ   R3, 847Fh
+        MOVBZ   R3, BLIP_SPEED
         CMP     R3, R4
         JMPA    ULT, bt_done            ; below the minimum speed
         MOVBZ   R4, BLIP_CL
@@ -299,7 +353,7 @@ bt_running:                             ; 3. a blip runs: the stops first
         MOV     R2, #140
         MOV     R3, #2
         CALLA   UC, v10_setting
-        MOVBZ   R5, 847Fh
+        MOVBZ   R5, BLIP_SPEED
         CMP     R5, R4
         JMPA    ULT, bt_stop            ; below the minimum speed
         MOV     R3, #3

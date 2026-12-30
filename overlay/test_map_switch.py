@@ -51,10 +51,19 @@ class LayoutTests(unittest.TestCase):
 
     def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
         for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303),
-                               ("0.6.1", 307)):
+                               ("0.6.1", 307), ("0.6.5", 310)):
             self.assertEqual(len(builder.hook_sites(version)), count)
         self.assertEqual(len(builder.hook_sites("0.6", map_switch=False)), 284)
         self.assertEqual(len(builder.hook_sites("0.6.1", map_switch=False)), 288)
+        single = builder.hook_sites("0.6.5", map_switch=False)
+        combined = builder.hook_sites("0.6.5")
+        self.assertEqual(len(single), 292)
+        self.assertEqual(single[0x550E8]["original"], "F6F4F486")
+        self.assertNotIn(0x550E8, builder.hook_sites("0.6.1"))
+        self.assertEqual(len(combined.keys() - single.keys()), 18)
+        self.assertNotIn(0x44356, combined)
+        self.assertIn(0x4435E, single)
+        self.assertIn(0x4435E, combined)
         ordinary = builder.hook_sites("0.4")
         combined = builder.hook_sites("0.5")
         self.assertEqual(combined.keys(), builder.hook_sites("0.4", map_switch=True).keys())
@@ -132,9 +141,10 @@ class SwitchBuildTests(unittest.TestCase):
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
             "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
-        # Default invocation (no --version, no --map-switch) produces firmware 0.6.1 live.
+        # Default invocation (no --version, no --map-switch) produces firmware 0.6.5 live.
         for version, minor, entries, magic, identity in (
-                (None, 3, 202, 0xC0DE, "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
+                (None, 4, 203, 0xC0DF, "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
+                ("0.6.1", 3, 202, 0xC0DE, "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
                 ("0.6", 2, 198, 0xC0DD, "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")):
             with self.subTest(version=version):
                 default_result = self.build(None, version)
@@ -191,7 +201,7 @@ class SwitchBuildTests(unittest.TestCase):
 
     def test_requires_fw05_or_fw04_and_free_calibration(self):
         for version in ("10.4", "10.5", "11"):
-            self.assertIn("requires --version 0.6.1", self.build("pedal", version).stderr)
+            self.assertIn("requires --version 0.6.5", self.build("pedal", version).stderr)
             self.assertFalse(self.dest.exists())
         for address in (0x71400, 0x71410, 0x71470, 0x7219F):
             data = bytearray(self.original)
@@ -214,11 +224,23 @@ class SwitchBuildTests(unittest.TestCase):
             self.assertEqual(image[address:address+8], b"H4SW\x01\x82\xb8\x9a")
         self.assertTrue(builder.ms43_checksums.check(image))
 
-    def test_firmware_06_and_061_build_every_switch_mode(self):
+    def test_lc_brake_is_only_available_on_the_explicit_065_bench_build(self):
+        for version, args in (("0.6.5", []), ("0.6.1", ["--bench-select"])):
+            result = self.build(None, version, *args, "--bench-lc-brake")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--bench-lc-brake requires", result.stderr)
+        result = self.build(None, "0.6.5", "--bench-select", "--bench-lc-brake")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(builder.identity(self.dest.read_bytes()), "9bdc6fb73a31103138d8b6261e582fdccdd8a339c4bbd6628d3b8d25331863c1")
+
+    def test_firmware_06_family_builds_every_switch_mode(self):
         for version, minor, bench, pedal, single in (
                 ("0.6", 2, "d7c24b5c198019806f16b0476fc6cb965b5a183edd87476863fffa85c59a2741",
                  "0a391a45d51f28329c42e3e47bc17966923c3313ba965c464e917e9ceaf24675",
                  "806af58bf0d988cbe8aeba834496172644764ed903f5fcafda76f68d0e839194"),
+                ("0.6.5", 4, "439a14fd2964da53d54e89aab9f44513a234627c5b19c572a0881382b23c5cab",
+                 "fb05528e779bebe5cc884a8e1acb8fe62d31232063c65f936292c017d778d96b",
+                 "cdbb134758ba337f3f4af3ea2af067dc0fccd84d2809c973fd25b2e5aaef13a4"),
                 ("0.6.1", 3, "8836da0490930e328375d600a22e7b1c8ff9e5b2014ca6ec50237fc8e5d98e31",
                  "0a540a4646bb61224fe24e22c66c78f270522c867696b0a51e690d5852234979",
                  "a4f89ae78bf7dfcf94bb6a77575b729a1c0ade35d64fc460c556edd8af85d345")):

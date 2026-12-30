@@ -1,4 +1,4 @@
-# The live-tuning overlay (0.6.1, 0.6, 0.5, 0.4, V11, V10.5 and V10.4)
+# The live-tuning overlay (0.6.5, 0.6.1, 0.6, 0.5, 0.4, V11, V10.5 and V10.4)
 
 A small add-on to **MS43X001**, the MS4X project's custom firmware for the Siemens MS43. It lives in
 MS43X001's free flash space and lets MS43 Tuner change maps and settings in the ECU's RAM over DS2 on
@@ -13,7 +13,7 @@ and flash it.
 
 - **Three-slot map switch (0.5 and later):** three independent calibration slots (18 maps + 24 constants each),
   switched via steering-wheel cruise `+/-` buttons (default) or stationary brake + throttle (`--map-switch pedal`).
-  Firmware `0.6` and `0.6.1` also allow `--map-switch none` for a single-slot build.
+  Firmware `0.6`, `0.6.1` and `0.6.5` also allow `--map-switch none` for a single-slot build.
 - **Live maps:** the ECU reads chosen maps (ignition, AFR target, VANOS, VE and more) from RAM, where the
   app writes them, and can switch between them and the flashed ones at once.
 - **Live settings:** the rev limiter, and MS43X001's own launch control, no-lift shift and rolling
@@ -26,10 +26,25 @@ and flash it.
 
 Every feature is off until you turn it on in the app.
 
+## Auto-Blip speed in 0.6.5
+
+The wired speed can still reflect the start of a braking manoeuvre when the driver presses the clutch.
+On cars with ASC1, Auto-Blip now uses the lower of that speed and the most recent vehicle speed
+accepted by the ECU from [CAN 0x153](https://www.ms4x.net/wiki/CAN_Bus_ID_0x153_ASC1).
+The minimum-speed check and the target use the same whole km/h value throughout each pass.
+The gear ratios, rpm cap, pedal and brake conditions are unchanged. Auto-Blip still defaults to off.
+
+The stock decoder at `0D:50E8` stores the speed in `86F4` at 128 units per km/h. Each accepted store
+allows five 10 ms housekeeping passes, including passes with the clutch up. A speed fault, a rejected
+speed or an expired sample blocks the blip and clears any active throttle addition. A blip interrupted
+this way cannot restart during the same clutch press. Cars without an ASC1 partner keep the original
+wired behaviour and its delay. The overlay leaves the CAN receive configuration and the speeds used
+by other features unchanged.
+
 ## What the build changes
 
 [`build_overlay.py`](build_overlay.py) takes **your own MS43X001 bin** and writes a patched copy next to
-it. **Firmware `0.6.1` is the default.** Use a fresh, unpatched input for each version.
+it. **Firmware `0.6.5` is the default.** Use a fresh, unpatched input for each version.
 
 - All builds write the overlay inside the erased block from `0x4B544` up to but excluding `0x4FFE6`.
   They check every hook against [the original bytes](write_list.json) and verify five checksums.
@@ -40,7 +55,12 @@ it. **Firmware `0.6.1` is the default.** Use a fresh, unpatched input for each v
 - Firmware 0.4 and later add 50 checked program edits (46 RAM relocations from `041CE4..041CFF` to `041B74..041B8F`
   and 4 dev-CAN fences), reserve IDs `151..182` for 4-tier VE zones (`80/144/208/272` B), and place the
   2,176 B CRC-32 tables in erased flash at `0x2DD70..0x2E5EF` (`0A:DD70`).
-- **Firmware 0.6.1** (default) adds the four full-load VANOS setpoint curves (IDs `198..201`, 202 catalogue entries,
+- **Firmware 0.6.5** (default) adds `ip_bc_fixed_pwm__n` (ID 202, twelve 16-bit cells) for fixed-duty boost control.
+  The curve follows the active map-switch slot. LTOV 11.4 uses 203 entries and the same RAM layout as 0.6.1.
+  The fuel-cut air counter now adds to its own previous value. The 100 ms task also resumes ambient pressure readings.
+  The optional `--bench-select --bench-lc-brake` variant is for an isolated bench only. It requires both brake
+  switch inputs for launch entry. All ordinary builds retain the clutch check.
+- **Firmware 0.6.1** adds the four full-load VANOS setpoint curves (IDs `198..201`, 202 catalogue entries,
   same RAM and presence bitmap as 0.6): `ip_cam_sp_ron98_in_fl__n` (198), `ip_cam_sp_ron98_ex_fl__n` (199),
   `ip_cam_sp_e85_in_fl__n` (200) and `ip_cam_sp_e85_ex_fl__n` (201). The ECU reads them in place of the part-load maps
   above the load in `id_maf_fl_ivvt__n`. They are shared by the three map-switch slots.
@@ -69,8 +89,8 @@ V11 supports one 512-byte VE table at a time in the 896-byte RAM budget. Firmwar
 or 4-square zones) or two full 512 B VEs plus a zone can run together. See
 [docs/live-overlay-0.4.md](../docs/live-overlay-0.4.md) for emulator and bench test details.
 
-Supported program: MS43X001 (Oct 2025 release, M54B25). Other MS43X001 variants are refused until their
-program is checked.
+The builder accepts the October 2025 MS43X001 program shared by the M54B22, M54B25 and M54B30 files
+listed in [Compatibility](../README.md#compatibility). Use the file matching your engine and market.
 
 ## Build
 
@@ -78,16 +98,17 @@ You need Python 3.10 or later, and AS, Alfred Arnold's Macro Assembler
 ([asl and p2hex](http://john.ccac.rwth-aachen.de:8000/as/)), for the C167.
 
 ```bash
-# Firmware 0.6.1 (default: full-load VANOS + 0.6's live tables + 3-slot steering-wheel map switch + 1,264 B RAM + VE zones)
+# Default 0.6.5 build with per-slot fixed boost PWM and steering-wheel map switching
 python -I build_overlay.py YOUR.bin --xdf BASE.xdf
 
-# Firmware 0.6.1 with stationary brake + throttle pedal switch
+# Firmware 0.6.5 with stationary brake + throttle pedal switch
 python -I build_overlay.py YOUR.bin --map-switch pedal --xdf BASE.xdf
 
-# Firmware 0.6.1 single-slot (no map switch)
+# Firmware 0.6.5 single-slot (no map switch)
 python -I build_overlay.py YOUR.bin --map-switch none
 
 # Previous versions
+python -I build_overlay.py YOUR.bin --version 0.6.1 --xdf BASE.xdf
 python -I build_overlay.py YOUR.bin --version 0.6 --xdf BASE.xdf
 python -I build_overlay.py YOUR.bin --version 0.5 --xdf BASE.xdf
 python -I build_overlay.py YOUR.bin --version 0.4
@@ -98,11 +119,11 @@ python -I build_overlay.py YOUR.bin --version 10.4
 
 - With `asl` on PATH it runs natively. Otherwise give its folder with `--asl-dir`; on Windows without a
   native AS, the build runs it in WSL (`--wsl`, default `Ubuntu-24.04`), and `--asl-dir` is a WSL path.
-- `--out OUT.bin` names the result; the default is `YOUR-live-overlay-v0_6_1.bin` (or `-pedal.bin` / `-single.bin` with `--map-switch`).
+- `--out OUT.bin` names the result; the default is `YOUR-live-overlay-v0_6_5.bin` (or `-pedal.bin` / `-single.bin` with `--map-switch`).
 - The build prints the result's program identity (SHA-256 of the program code, excluding calibration).
   Include the version and identity when reporting a problem.
 
-Flash the result with MS4X Flasher (full 512 KiB write). **MS43 Tuner 0.6.1** detects Firmware `0.6.1`
+Flash the result with MS4X Flasher (full 512 KiB write). **MS43 Tuner 0.6.5** detects Firmware `0.6.5`
 and its three-slot layout automatically on Windows and Android.
 
 ## Verification

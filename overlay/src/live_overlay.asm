@@ -16,9 +16,15 @@
 OVL_VERSION     EQU     11
         IFDEF   FW06
         IFDEF   FW061
+        IFDEF   FW065
+N_TABLES        EQU     203
+HEADER_VERSION  EQU     040Bh           ; protocol 11.4 / Firmware 0.6.5
+MAGIC           EQU     0C0DFh
+        ELSE
 N_TABLES        EQU     202
 HEADER_VERSION  EQU     030Bh           ; the high byte is the minor (protocol 11.3 / Firmware 0.6.1)
 MAGIC           EQU     0C0DEh
+        ENDIF
         ELSE
 N_TABLES        EQU     198
 HEADER_VERSION  EQU     020Bh           ; the high byte is the minor (protocol 11.2 / Firmware 0.6)
@@ -162,6 +168,15 @@ code_start:
         IFDEF   FW061
         INCLUDE "live_overlay_v061_maps.inc"
         ENDIF
+        ENDIF
+        IFDEF   BENCH_LC_BRAKE
+; Replace just the entry test. Never synthesize a clutch bit for NLS or other tasks.
+lc_brake_entry:
+        JNB     0FD2Eh.3, lc_brake_reject
+        JNB     0FD2Eh.4, lc_brake_reject
+        JMPS    0Bh, 0FD12h
+lc_brake_reject:
+        JMPS    0Bh, 0FD42h
         ENDIF
 fence_rets:
         RETS                            ; the fenced second-CAN entries
