@@ -18,8 +18,13 @@ OVL_VERSION     EQU     11
         IFDEF   FW061
         IFDEF   FW065
 N_TABLES        EQU     203
+        IFDEF   FW07
+HEADER_VERSION  EQU     050Bh           ; protocol 11.5 / Firmware 0.7
+MAGIC           EQU     0C0E0h
+        ELSE
 HEADER_VERSION  EQU     040Bh           ; protocol 11.4 / Firmware 0.6.5
 MAGIC           EQU     0C0DFh
+        ENDIF
         ELSE
 N_TABLES        EQU     202
 HEADER_VERSION  EQU     030Bh           ; the high byte is the minor (protocol 11.3 / Firmware 0.6.1)
@@ -126,7 +131,11 @@ HRT_PENDING     EQU     09ABEh
 HRT_HOLD        EQU     09AC0h
 HRT_TIME        EQU     09AC2h
 HRT_KEY         EQU     09AC4h
+        IFDEF   FW07
+        DB      "H4SW", 2               ; layout 2: a second bank area behind layout 1's
+        ELSE
         DB      "H4SW", 1
+        ENDIF
         IFDEF   HRT_BENCH
         DB      082h                    ; isolated bench build, includes 6D/0D
         ELSE

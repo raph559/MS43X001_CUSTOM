@@ -45,7 +45,7 @@ class BuildTests(unittest.TestCase):
         for address in (0x71350, 0x71377):
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("10.5", "11", "0.4", "0.5", "0.6", "0.6.1", "0.6.5"):
+            for version in ("10.5", "11", "0.4", "0.5", "0.6", "0.6.1", "0.6.5", "0.7"):
                 result = self.run_build(version)
                 self.assertIn("need erased bytes", result.stderr)
                 self.assertFalse(self.output.exists())
@@ -58,7 +58,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(source[address], 255)
             source[address] = 0
             self.source.write_bytes(source)
-            for version in ("0.4", "0.5", "0.6", "0.6.1", "0.6.5"):
+            for version in ("0.4", "0.5", "0.6", "0.6.1", "0.6.5", "0.7"):
                 result = self.run_build(version)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("not one this overlay is built for", result.stderr)

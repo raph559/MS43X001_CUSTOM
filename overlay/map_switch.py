@@ -10,6 +10,8 @@ from typing import NamedTuple
 
 CODE = (0x2E5F0, 0x2FCE4)  # half-open. Begins immediately after FW04 CRC tables
 CAL = (0x71400, 0x721A0)
+# Firmware 0.7 (H4SW layout 2) keeps every address of layout 1 and adds this area behind it.
+CAL07 = (CAL[1], 0x72930)
 MODES = {"pedal": 1, "live": 2, "bench": 0x82}
 STAMP = 0x71470
 GROUPS = 0x7132C
@@ -18,6 +20,11 @@ BANKS = (0x71410, 0x71430)
 # Slots 2 and 3 use the same byte positions as FW04 groups for LC, NLS, RAL.
 # Bytes not switched by HRT stay global, including the protected RAL neighbour.
 SHARED = (1, 2, 16, 17, 18, 21, 22, 23)
+SHARED07 = (23,)  # from 0.7 on only the neighbour, which belongs to the overboost settings
+# Layout 2's second scalar banks: the five Fun groups, the four fuel substitutes and the cut type.
+FUN = (0x71350, 40)
+MORE_EXTRA = (0x70A10, 0x70A11, 0x70A12, 0x70A13, 0x7131E)
+BANKS07 = (0x728D0, 0x72900)
 SETTINGS = {
     # offset from CAL, word value, heading. One timer tick is 10 ms.
     0x00: (500, "Brake hold (ticks)"), 0x02: (3000, "Pedal menu timeout (ticks)"),
@@ -26,6 +33,9 @@ SETTINGS = {
     0x0C: (3000, "Display slot 3 (rpm)"), 0x0E: (100, "Confirm + hold (ticks)"),
     0x6A: (50, "Switch below pedal (%)"), 0x6C: (200, "Open + hold (ticks)"),
     0x6E: (500, "Steering menu timeout (ticks)"),
+}
+SETTINGS07 = {
+    0x66: (150, "Slot display at key-on (ticks)"), 0x68: (1, "Keep the slot after key-off (1 = yes)"),
 }
 
 
@@ -58,6 +68,19 @@ TABLES = (
     Table("n_min_accin_puc", 0x77C9B, 6, (0x43806,), None),
 )
 
+# Layout 2: what the pedal does to the throttle and the torque request, then the rpm limits per gear.
+TABLES07 = (
+    Table("tps_sp_pvs", 0x7E4DC, 288, (0x1B122,), 136),
+    Table("tps_sp_pvs_add", 0x7E5FC, 32, (), 137),
+    Table("tqi_pvs", 0x7E8D4, 288, (), 189),
+    Table("pvs_tqi", 0x7BA6E, 288, (), 190),
+    Table("n_max_at", 0x75D2C, 6, (0x58C42,), None),
+    Table("n_max_max_at", 0x75D3B, 6, (0x58C52,), None),
+    Table("n_max_max_mt", 0x75D41, 6, (0x58C90,), None),
+    Table("n_max_mt", 0x75D47, 6, (0x58C80,), None),
+)
+PEDAL = (136, 137, 189, 190)
+
 # Firmware 0.6 adds live overlay rows for two idle curves that 0.5 hooked before the call.
 FW06_ROWS = {"dri_n_sp_is": 183, "dri_acin_n_sp_is": 185}
 
@@ -65,7 +88,13 @@ FW06_ROWS = {"dri_n_sp_is": 183, "dri_acin_n_sp_is": 185}
 FW065_ROWS = {**FW06_ROWS, "bc_fixpwm": 202}
 
 
-def tables(fw06=False, fw065=False):
+def calibration(fw07=False):
+    return (CAL[0], CAL07[1]) if fw07 else CAL
+
+
+def tables(fw06=False, fw065=False, fw07=False):
+    if fw07:
+        return (*tables(fw065=True), *TABLES07)
     if fw065:
         return tuple(t._replace(row=FW065_ROWS.get(t.name, t.row)) for t in TABLES)
     if not fw06:
@@ -85,39 +114,46 @@ DIRECT = (
 )
 
 
-def layout(fw06=False, fw065=False):
+def layout(fw06=False, fw065=False, fw07=False):
     """Interleaved pairs of full, unscaled HRT tables. Slot 1 is the donor."""
     position = 0x71480
-    for table in tables(fw06, fw065):
+    for table in tables(fw06, fw065, fw07):
         yield table, (table.address, position, position + table.size)
         position += 2 * table.size
-    if position != CAL[1]:
+    if position != (BANKS07[0] if fw07 else CAL[1]):
         raise ValueError("unexpected end of profile tables")
 
 
-def constants():
+def constants(fw07=False):
     for index, address in enumerate((*range(GROUPS, GROUPS + 24), *EXTRA)):
-        if index not in SHARED:
+        if index not in (SHARED07 if fw07 else SHARED):
             yield address, (address, BANKS[0] + index, BANKS[1] + index)
+    if fw07:
+        for index, address in enumerate((*range(FUN[0], sum(FUN)), *MORE_EXTRA)):
+            yield address, (address, BANKS07[0] + index, BANKS07[1] + index)
 
 
-def marker(mode):
-    return b"H4SW" + bytes([1, MODES[mode], 0xB8, 0x9A])
+def marker(mode, fw07=False):
+    return b"H4SW" + bytes([2 if fw07 else 1, MODES[mode], 0xB8, 0x9A])
 
 
-def initialise(image, mode):
-    for offset, (value, _) in SETTINGS.items():
+def initialise(image, mode, fw07=False):
+    for offset, (value, _) in {**SETTINGS, **(SETTINGS07 if fw07 else {})}.items():
         struct.pack_into("<H", image, CAL[0] + offset, value)
-    image[STAMP:STAMP + 8] = marker(mode)
+    image[STAMP:STAMP + 8] = marker(mode, fw07)
     for address in BANKS:
         image[address:address + 24] = image[GROUPS:GROUPS + 24]
         image[address + 24:address + 32] = bytes(image[pos] for pos in EXTRA)
-    for table, (origin, two, three) in layout():
+    if fw07:
+        for address in BANKS07:
+            image[address:address + FUN[1]] = image[FUN[0]:sum(FUN)]
+            image[address + FUN[1]:address + 48] = bytes(image[pos] for pos in MORE_EXTRA) + bytes(3)
+    for table, (origin, two, three) in layout(fw07=fw07):
         for position in (two, three):
             image[position:position + table.size] = image[origin:origin + table.size]
 
 
-def hooks(fw06=False, fw065=False):
+def hooks(fw06=False, fw065=False, fw07=False):
     """Only add a pointer hook where the live overlay does not own the reader."""
     yield 0x55474, "hrt_tick", 4
     yield 0x55498, "hrt_tacho", 4
@@ -159,7 +195,7 @@ def _read_byte(instruction, address):
     yield f"        {instruction}, 0{address & 0x3FFF:04X}h"
 
 
-def readers(fw06=False, fw065=False):
+def readers(fw06=False, fw065=False, fw07=False):
     """One definition for ROM pointers, firmware stubs, DS2 load and watch."""
     active_tables = tables(fw06, fw065)
     yield "hrt_by_index:"

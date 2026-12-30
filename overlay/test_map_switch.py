@@ -49,6 +49,46 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(image[two], image[one])
             self.assertEqual(image[three], image[one])
 
+    def test_layout_2_keeps_layout_1_and_adds_its_banks_behind_it(self):
+        image = bytearray(range(256)) * 2048
+        start, stop = map_switch.calibration(fw07=True)
+        self.assertEqual((start, stop), (0x71400, 0x72930))
+        image[start:stop] = b"\xff" * (stop - start)
+        source = bytes(image)
+        map_switch.initialise(image, "live", fw07=True)
+        self.assertEqual(image[:start], source[:start])
+        self.assertEqual(image[stop:], source[stop:])
+        self.assertEqual(image[0x71470:0x71478], b"H4SW\x02\x02\xb8\x9a")
+        self.assertEqual(struct.unpack_from("<HH", image, 0x71466), (150, 1))
+
+        layout_1, layout_2 = list(map_switch.layout()), list(map_switch.layout(fw07=True))
+        self.assertEqual([(t.name, a) for t, a in layout_2[:18]], [(t.name, a) for t, a in layout_1])
+        self.assertEqual([(t.name, a) for t, a in layout_2[18:]], [
+            ("tps_sp_pvs", (0x7E4DC, 0x721A0, 0x722C0)), ("tps_sp_pvs_add", (0x7E5FC, 0x723E0, 0x72400)),
+            ("tqi_pvs", (0x7E8D4, 0x72420, 0x72540)), ("pvs_tqi", (0x7BA6E, 0x72660, 0x72780)),
+            ("n_max_at", (0x75D2C, 0x728A0, 0x728A6)), ("n_max_max_at", (0x75D3B, 0x728AC, 0x728B2)),
+            ("n_max_max_mt", (0x75D41, 0x728B8, 0x728BE)), ("n_max_mt", (0x75D47, 0x728C4, 0x728CA))])
+        for table, (one, two, three) in layout_2:
+            # The 16-bit tables are read as words.
+            self.assertFalse(two % 2 or three % 2)
+            for address in (two, three):
+                self.assertEqual(image[address:address + table.size], source[one:one + table.size])
+
+        old, new = dict(map_switch.constants()), dict(map_switch.constants(fw07=True))
+        self.assertEqual({a: new[a] for a in old}, old)
+        self.assertEqual(sorted(new.keys() - old.keys()), sorted([
+            0x7132D, 0x7132E, 0x7133C, 0x7133D, 0x7133E, 0x71341, 0x71342,
+            *range(0x71350, 0x71378), 0x7131E, 0x70A10, 0x70A11, 0x70A12, 0x70A13]))
+        self.assertEqual(new[0x7132D], (0x7132D, 0x71411, 0x71431))
+        self.assertEqual(new[0x71350], (0x71350, 0x728D0, 0x72900))
+        self.assertEqual(new[0x70A10], (0x70A10, 0x728F8, 0x72928))
+        self.assertEqual(new[0x7131E], (0x7131E, 0x728FC, 0x7292C))
+        for one, two, three in new.values():
+            self.assertEqual((image[two], image[three]), (source[one], source[one]))
+        # No two items share a byte.
+        places = [p + i for t, a in layout_2 for p in a[1:] for i in range(t.size)] + [p for a in new.values() for p in a[1:]]
+        self.assertEqual(len(places), len(set(places)))
+
     def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
         for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303),
                                ("0.6.1", 307), ("0.6.5", 310)):

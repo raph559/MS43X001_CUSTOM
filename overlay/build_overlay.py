@@ -48,12 +48,15 @@ VERSIONS = {
     "0.6": (0x020B, 198, 0xC0DD, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06"]),
     "0.6.1": (0x030B, 202, 0xC0DE, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061"]),
     "0.6.5": (0x040B, 203, 0xC0DF, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061,FW065"]),
+    "0.7": (0x050B, 203, 0xC0E0, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061,FW065,FW07"]),
 }
 DEFAULT = "0.6.5"
 # From 0.4 on, each release keeps what the one before it added.
-FW04_ON = ("0.4", "0.5", "0.6", "0.6.1", "0.6.5")  # 1,264 B of live RAM, VE zones, CRC tables in erased flash
+FW04_ON = ("0.4", "0.5", "0.6", "0.6.1", "0.6.5", "0.7")  # 1,264 B of live RAM, VE zones, CRC tables in erased flash
 FW05_ON = FW04_ON[1:]                     # the three-slot map switch by default
 FW06_ON = FW04_ON[2:]                     # its live rows 183 and 185, and --map-switch none
+FW065_ON = FW04_ON[4:]                    # fixed boost PWM, live row 202
+FW07_ON = FW04_ON[5:]                     # H4SW layout 2: pedal, limits, Fun settings and fuel per slot
 # These checksum words can change on every build. Recomputing all five checksums
 # also fixes stale calibration CRCs that MS4X Flasher would repair when flashing.
 CALIBRATION_CHECKSUMS = [(0x72FFC, 4), (0x73FE0, 2)]
@@ -168,7 +171,8 @@ def records_for(args, defines):
             if path.suffix in (".inc", ".asm"):
                 shutil.copyfile(path, Path(work) / path.name)
         generated = Path(work) / "hrt_readers.inc"
-        generated.write_text("\n".join(map_switch.readers(fw06=args.version in FW06_ON, fw065=args.version == "0.6.5")) + "\n", encoding="ascii")
+        generated.write_text("\n".join(map_switch.readers(
+            fw06=args.version in FW06_ON, fw065=args.version in FW065_ON, fw07=args.version in FW07_ON)) + "\n", encoding="ascii")
         variants = "HRT_LIVE,HRT_BENCH" if args.bench_select else "HRT_" + args.map_switch.upper()
         if args.bench_lc_brake:
             variants += ",BENCH_LC_BRAKE"
@@ -219,6 +223,7 @@ def main():
         fail("this bin's program is not one this overlay is built for (program identity %s).\n"
              "It needs an unpatched MS43X001 program." % program)
     expected, count, expected_magic, defines = VERSIONS[args.version]
+    fw07 = args.version in FW07_ON
     allowed = list(CALIBRATION_CHECKSUMS)
     start, size = SETTINGS
     crc_start, crc_size = CRC_TABLES
@@ -237,10 +242,11 @@ def main():
             suffix = "" if args.map_switch == "live" else "-" + args.map_switch
         else:
             suffix = "-hrt-" + args.map_switch
-        for first, stop in (map_switch.CAL, map_switch.CODE):
+        banks = map_switch.calibration(fw07)
+        for first, stop in (banks, map_switch.CODE):
             if source[first:stop] != b"\xff" * (stop - first):
                 fail("map switch banks need erased bytes at 0x%05X..0x%05X" % (first, stop - 1))
-        allowed.append((map_switch.CAL[0], map_switch.CAL[1] - map_switch.CAL[0]))
+        allowed.append((banks[0], banks[1] - banks[0]))
     elif args.version in FW06_ON:
         suffix = "-single"
     if args.bench_lc_brake:
@@ -321,11 +327,12 @@ def main():
     if args.map_switch:
         if not switch_written or switch_written != set(range(map_switch.CODE[0], max(switch_written) + 1)):
             fail("missing or discontinuous switch code")
-        if image[0x4B554:0x4B55C] != map_switch.marker(args.map_switch) or code_start != 0xB55C:
+        if image[0x4B554:0x4B55C] != map_switch.marker(args.map_switch, fw07) or code_start != 0xB55C:
             fail("missing HRT extension header")
-        map_switch.initialise(image, args.map_switch)
-        print("HRT %s: %d bytes in 0A, %d bytes free, 18 maps and 24 constants per slot" %
-              (args.map_switch, len(switch_written), map_switch.CODE[1] - max(switch_written) - 1))
+        map_switch.initialise(image, args.map_switch, fw07)
+        print("HRT %s: %d bytes in 0A, %d bytes free, %d maps and %d constants per slot" %
+              (args.map_switch, len(switch_written), map_switch.CODE[1] - max(switch_written) - 1,
+               len(map_switch.tables(fw07=fw07)), len(dict(map_switch.constants(fw07)))))
 
     ms43_checksums.fix(image)
     print("checksums:")
@@ -345,7 +352,7 @@ def main():
     label = "Firmware " + args.version if args.version in FW04_ON else "V" + args.version
     print("%s: calibration preserved except checksum words%s%s" %
           (label, " and 40 bytes of Fun defaults" if defaults else "",
-           " and HRT banks/settings 0x71400..0x7219F" if args.map_switch else ""))
+           " and HRT banks/settings 0x%05X..0x%05X" % (banks[0], banks[1] - 1) if args.map_switch else ""))
     print("wrote %s" % out)
     print("program identity %s" % identity(image))
     return 0
