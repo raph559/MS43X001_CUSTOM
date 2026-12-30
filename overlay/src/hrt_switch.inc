@@ -14,6 +14,9 @@ hrt_tick:
         MOV     HRT_SLOT, R4
         JMPA    UC, ht_clear
 ht_valid:
+        IFDEF   FW07
+        CALLA   UC, ht_show_tick
+        ENDIF
         IFDEF   HRT_LIVE
         INCLUDE "hrt_live.inc"
         ELSE
@@ -84,10 +87,15 @@ hrt_tacho:
         PUSH    0FF10h
         MOV     R12, HRT_MENU
         CMP     R12, #0
+        IFDEF   FW07
+        JMPR    Z, ht_closed
+        ELSE
         JMPR    Z, ht_rpm
+        ENDIF
         CMP     R12, #3
         JMPR    UGT, ht_rpm
         MOV     R12, HRT_PENDING
+ht_slot_rpm:
         CMP     R12, #0A500h
         JMPR    Z, ht_rpm1
         CMP     R12, #0A501h
@@ -109,6 +117,64 @@ ht_rpm:
         POP     0FF10h
         MOV     R12, 0E0E4h
         RETS
+        IFDEF   FW07
+ht_closed:
+        MOV     R12, HRT_SHOW
+        JMPR    Z, ht_rpm
+        MOV     R12, HRT_SLOT
+        JMPR    UC, ht_slot_rpm
+
+; The key-on display ends with its time, or as soon as the engine turns. Uses R4.
+ht_show_tick:
+        MOV     R4, HRT_SHOW
+        JMPR    Z, hst_done
+        SUB     R4, #1
+        MOV     HRT_SHOW, R4
+        MOV     R4, 0E0E4h
+        JMPR    Z, hst_done
+        MOV     R4, #0
+        MOV     HRT_SHOW, R4
+hst_done:
+        RET
+
+; Start-up: the stock load of the EEPROM record 37E, then the slot. The stock key-off writes the record's two bytes
+; back every time. They switched on the second-CAN module that 0.4 fenced off, so nothing else uses them. The slot goes
+; into the second byte; the first stays 0, so an original MS43X001 flashed later finds that flag off.
+; A key cycle without a reset comes here with the slot still in RAM, which is newer than the record.
+hrt_restore:
+        CALLS   0Bh, 0F5F0h
+        MOV     R4, HRT_SLOT
+        SUB     R4, #0A500h
+        CMP     R4, #2
+        JMPR    ULE, hrs_set
+        MOV     R4, 1468h
+        JMPR    Z, hrs_set              ; not kept: R4 = 0, slot 1
+        MOVBZ   R4, SLOT_FLAG
+        JMPR    NZ, hrs_first
+        MOVBZ   R4, SLOT_KEPT
+        SUB     R4, #0A1h
+        CMP     R4, #2
+        JMPR    ULE, hrs_set
+hrs_first:
+        MOV     R4, #0                  ; nothing kept yet, or an unreadable record
+hrs_set:
+        MOV     R5, R4
+        ADD     R5, #0A500h
+        MOV     HRT_SLOT, R5
+        CALLA   UC, ht_keep
+        MOV     R4, 1466h
+        MOV     HRT_SHOW, R4
+        RETS
+
+; R5 = a slot word: into the record for the next key-off. Uses R4.
+ht_keep:
+        MOV     R4, R5
+        SUB     R4, #(0A500h-0A1h)
+        MOVB    SLOT_KEPT, RL4
+        MOV     R4, #0
+        MOVB    SLOT_FLAG, RL4
+        RET
+        ENDIF
 
 ; Caller holds the short critical section. R5 is the requested slot word.
 ; R4 returns zero only for an accepted change.
@@ -159,6 +225,9 @@ ht_empty:
         MOV     W_SESSION+2, R4
         MOV     W_MAGIC, R4             ; reload selected limiter on next frame
         MOV     HRT_SLOT, R5
+        IFDEF   FW07
+        CALLA   UC, ht_keep
+        ENDIF
         MOV     R4, #0
         RET
 ht_refuse:

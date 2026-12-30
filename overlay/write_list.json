@@ -1723,5 +1723,11 @@
   "original": "9A171860",
   "version": "0.6.5",
   "bench_lc_brake": true
+ },
+ {
+  "offset": "0x304A0",
+  "name": "start-up load of the slot record",
+  "original": "DA0BF0F5",
+  "version": "0.7"
  }
 ]

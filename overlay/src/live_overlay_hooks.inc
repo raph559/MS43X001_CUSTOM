@@ -465,3 +465,8 @@
         JMPS    0Ch, lc_brake_entry & 0FFFFh
         ENDIF
         ENDIF
+
+        IFDEF   FW07
+        ORG     0B04A0h
+        CALLS   0Ch, v07_start & 0FFFFh
+        ENDIF
