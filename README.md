@@ -130,7 +130,6 @@ If the live-tuning overlay saved you a few reflashes while working on your BMW,
 you can [buy me a coffee on Ko-fi](https://ko-fi.com/raph559). ☕
 
 I work on these tools in my spare time. Your support helps cover spare ECUs, cables and other test equipment.
-All three MS43 projects are free and open source.
 
 ## License
 
