@@ -1,11 +1,28 @@
 ; Six manual gear limits, hysteresis, then flags: requested mode bit 0,
 ; confirmed copy bit 5, currently applied mode bit 6, enabled bit 7.
 hard_init:
+        IFDEF   FW07
+; The soft limits of the gearbox the ECU is coded for and, in a switched build, of the active slot.
         MOV     R12, #1D47h
+        MOV     R13, #1Dh
+        JNB     0FD9Ch.0, hi_manual
+        MOV     R12, #1D2Ch
+hi_manual:
+        IFDEF   HRT
+        CALLS   0Ah, hrt_soft_limits & 0FFFFh
+        ENDIF
+        MOV     R11, R13
+        ELSE
+        MOV     R12, #1D47h
+        ENDIF
         MOV     R13, #W_HARD
         MOV     R10, #6
 hi_loop:
+        IFDEF   FW07
+        EXTP    R11, #1
+        ELSE
         EXTP    #1Dh, #1
+        ENDIF
         MOVB    RL4, [R12]
         EXTP    #10h, #1
         MOVB    [R13], RL4
@@ -20,7 +37,12 @@ hi_loop:
         ENDIF
         EXTP    #10h, #1
         MOVB    W_HARD+6, RL4
+        IFDEF   HRT_CUT
+        CALLS   0Ah, hrt_read_cut & 0FFFFh
+        MOVBZ   R4, RL4
+        ELSE
         MOVBZ   R4, 131Eh
+        ENDIF
         AND     R4, #1
         MOV     R5, R4
         SHL     R5, #6
@@ -94,8 +116,12 @@ hard_mode:
         RETS
 hm_flash:
         MOV     R3, [R0+]
+        IFDEF   HRT_CUT
+        JMPS    0Ah, hrt_read_cut & 0FFFFh ; the active slot's, with its flags
+        ELSE
         MOVB    RL4, 131Eh
         RETS
+        ENDIF
 
 ; Called after the stock task has refreshed its effective limiter thresholds.
 ; A cut mode never changes while either mode's cut state remains latched.
@@ -120,7 +146,12 @@ hard_refresh:
         AND     R3, #1
         JMPR    UC, hr_latch
 hr_flash:
+        IFDEF   HRT_CUT
+        CALLS   0Ah, hrt_read_cut & 0FFFFh
+        MOVBZ   R3, RL4
+        ELSE
         MOVBZ   R3, 131Eh
+        ENDIF
         AND     R3, #1
 hr_latch:
         SHL     R3, #6

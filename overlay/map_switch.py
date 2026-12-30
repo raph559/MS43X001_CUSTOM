@@ -157,7 +157,7 @@ def hooks(fw06=False, fw065=False, fw07=False):
     """Only add a pointer hook where the live overlay does not own the reader."""
     yield 0x55474, "hrt_tick", 4
     yield 0x55498, "hrt_tacho", 4
-    for table in tables(fw06, fw065):
+    for table in tables(fw06, fw065, fw07):
         if table.row is None:
             for site in table.sites:
                 yield site, "hrt_" + table.name, 8
@@ -197,15 +197,19 @@ def _read_byte(instruction, address):
 
 def readers(fw06=False, fw065=False, fw07=False):
     """One definition for ROM pointers, firmware stubs, DS2 load and watch."""
-    active_tables = tables(fw06, fw065)
+    active_tables = tables(fw06, fw065, fw07)
     yield "hrt_by_index:"
     for table in active_tables:
+        if table.row in PEDAL:
+            continue
         if table.row is not None:
             yield f"        CMP     R2, #{table.row}"
             yield f"        JMPA    Z, hrt_{table.name}"
     yield "        RETS"
-    for table, addresses in layout(fw06, fw065):
+    for table, addresses in layout(fw06, fw065, fw07):
         name = "hrt_" + table.name
+        if table.row in PEDAL:
+            continue
         if table.row in (127, 129, 183, 185, 202):
             # The word stubs can also arrive with a RAM or non-catalogue pointer.
             yield f"hrt_word{table.row}:"
@@ -217,9 +221,13 @@ def readers(fw06=False, fw065=False, fw07=False):
             yield "        RETS"
         yield from _select(name, addresses, "R12", _pointer)
 
-    slots = dict(constants())
-    for address, instruction, site in (*DIRECT, (0x70BFF, "MOVB RL4", 0), (0x70BFF, "MOVBZ R13", 1)):
-        name = f"hrt_read_{site:X}"
+    slots = dict(constants(fw07))
+    reads = [(address, instruction, f"{site:X}") for address, instruction, site in
+             (*DIRECT, (0x70BFF, "MOVB RL4", 0), (0x70BFF, "MOVBZ R13", 1))]
+    if fw07:
+        reads.append((0x7131E, "MOVB RL4", "cut"))
+    for address, instruction, site in reads:
+        name = "hrt_read_" + site
         register = instruction.split()[1]
         if instruction.startswith("MOVB "):
             register = "R12"
@@ -230,7 +238,7 @@ def readers(fw06=False, fw065=False, fw07=False):
     yield '        IF      $ > 0AFCE4h'
     yield '        ERROR   "HRT integration exceeds blank program space"'
     yield '        ENDIF'
-    for address, name, size in hooks(fw06, fw065):
+    for address, name, size in hooks(fw06, fw065, fw07):
         yield f"        ORG     0{address + 0x80000:05X}h"
         yield f"        CALLS   0Ah, {name} & 0FFFFh"
         if size == 8:

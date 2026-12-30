@@ -80,3 +80,12 @@ hrt_watch:
         MOV     R13, [R0+]
         MOV     R12, [R0+]
         RETS
+
+        IFDEF   FW07
+; R13:R12 <- the active slot's soft limits per gear, automatic or manual as the ECU is coded.
+hrt_soft_limits:
+        JB      0FD9Ch.0, hsl_automatic
+        JMPA    UC, hrt_n_max_mt
+hsl_automatic:
+        JMPA    UC, hrt_n_max_at
+        ENDIF

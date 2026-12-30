@@ -469,4 +469,6 @@
         IFDEF   FW07
         ORG     0B04A0h
         CALLS   0Ch, v07_start & 0FFFFh
+        ORG     0D8C4Ah                 ; the soft limits of an automatic gearbox, for the live limiter too
+        CALLS   0Ch, hard_gears & 0FFFFh
         ENDIF

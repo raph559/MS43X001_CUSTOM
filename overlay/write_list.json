@@ -1729,5 +1729,39 @@
   "name": "start-up load of the slot record",
   "original": "DA0BF0F5",
   "version": "0.7"
+ },
+ {
+  "offset": "0x58C4A",
+  "name": "automatic gear limits",
+  "original": "DA0D2E04",
+  "version": "0.7"
+ },
+ {
+  "offset": "0x58C42",
+  "name": "hrt_n_max_at",
+  "original": "E6FC2C1DE6FD1D00",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x58C52",
+  "name": "hrt_n_max_max_at",
+  "original": "E6FC3B1DE6FD1D00",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x58C90",
+  "name": "hrt_n_max_max_mt",
+  "original": "E6FC411DE6FD1D00",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x58C80",
+  "name": "hrt_n_max_mt",
+  "original": "E6FC471DE6FD1D00",
+  "version": "0.7",
+  "map_switch": true
  }
 ]

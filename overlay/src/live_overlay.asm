@@ -136,6 +136,7 @@ HRT_SHOW        EQU     09AC8h          ; 10 ms ticks left of the slot display a
 SLOT_FLAG       EQU     08492h          ; EEPROM record 37E, loaded at start-up and written at key-off: always 0
 SLOT_KEPT       EQU     08493h          ; its second byte: A1h, A2h or A3h for slots 1 to 3
 HRT_SELECT      EQU     1               ; 6D 0D changes the slot: in every switched build, or on the older bench ones
+HRT_CUT         EQU     1               ; the cut type follows the slot
         ENDIF
         IFDEF   HRT_BENCH
 HRT_SELECT      EQU     1

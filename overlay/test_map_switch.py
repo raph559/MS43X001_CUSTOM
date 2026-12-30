@@ -132,6 +132,15 @@ class LayoutTests(unittest.TestCase):
                     for site in table.sites:
                         self.assertNotIn(site, fw06_additions)
                         self.assertIn(site + 8, fw06_single)
+        # 0.7 only adds sites to 0.6.5, and its generated ones are exactly those the switch lists.
+        for switched in (False, True):
+            before, after = (builder.hook_sites(v, map_switch=switched) for v in ("0.6.5", "0.7"))
+            self.assertEqual(before, {site: row for site, row in after.items() if site in before})
+        single, combined = (builder.hook_sites("0.7", map_switch=m) for m in (False, True))
+        generated = list(map_switch.hooks(fw07=True))
+        self.assertCountEqual(combined.keys() - single.keys(), [site for site, _, _ in generated])
+        for site, name, size in generated:
+            self.assertEqual((combined[site]["name"], len(bytes.fromhex(combined[site]["original"]))), (name, size))
         # 0.6.1 only adds sites: everything 0.6 replaces stays as it was.
         for switched in (False, True):
             before, after = (builder.hook_sites(v, map_switch=switched) for v in ("0.6", "0.6.1"))
