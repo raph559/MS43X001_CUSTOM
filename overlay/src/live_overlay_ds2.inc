@@ -144,14 +144,20 @@ h_free:
         JMPA    NZ, bad_len
         JMPA    UC, sub_free
 h_revert:
-        IFDEF   HRT_BENCH
+        IFDEF   HRT_SELECT
         CMP     R5, #13
         JMPR    NZ, h_regular
         CMP     R4, #6
         JMPA    NZ, bad_len
+        IFDEF   FW07
+        CALLS   0Ah, hrt_app_select & 0FFFFh
+        CMP     R4, #0
+        JMPA    NZ, refuse_b1           ; 4 no such change, 7 a live copy is loaded, 14 pedal, 15 busy
+        ELSE
         CALLS   0Ah, hrt_bench_select & 0FFFFh
         CMP     R4, #0
         JMPA    NZ, refuse_on
+        ENDIF
         ; The change invalidated this session. Echo the selected slot.
         MOVB    RL4, REQ_ARG
         MOVB    REP_DATA, RL4

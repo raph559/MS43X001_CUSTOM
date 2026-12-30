@@ -179,12 +179,21 @@ ht_keep:
 ; Caller holds the short critical section. R5 is the requested slot word.
 ; R4 returns zero only for an accepted change.
 ht_change:
+        IFDEF   FW07
+        CMP     R5, #0A500h
+        JMPR    ULT, ht_no_slot
+        CMP     R5, #0A502h
+        JMPR    UGT, ht_no_slot
+        CMP     R5, HRT_SLOT
+        JMPR    Z, ht_no_slot
+        ELSE
         CMP     R5, #0A500h
         JMPR    ULT, ht_refuse
         CMP     R5, #0A502h
         JMPR    UGT, ht_refuse
         CMP     R5, HRT_SLOT
         JMPR    Z, ht_refuse
+        ENDIF
         EXTP    #3, #1
         MOV     R4, W_MAGIC
         CMP     R4, #MAGIC
@@ -231,8 +240,66 @@ ht_empty:
         MOV     R4, #0
         RET
 ht_refuse:
+        IFDEF   FW07
+        MOV     R4, #7                  ; the DS2 reasons: 7 a live copy, 4 no such change
+        RET
+ht_no_slot:
+        MOV     R4, #4
+        RET
+
+; What holds a slot change back. R4 = 14 with the pedal at or above the switch threshold; 15 while cruise control holds a
+; speed, launch control, no-lift shift, anti-lag, a pops window or a blip is active, or the limiter cuts; else 0.
+ht_ready:
+        MOVBZ   R4, 0E0FFh
+        CMP     R4, 146Ah
+        JMPR    ULT, hy_pedal_up
+        MOV     R4, #14
+        RET
+hy_pedal_up:
+        MOV     R4, 0FDF8h
+        AND     R4, #010Fh
+        JMPR    NZ, hy_busy
+        JB      0FD18h.2, hy_busy
+        MOVBZ   R4, F_STATE
+        CMP     R4, #2
+        JMPR    NZ, hy_ready            ; the cut bits mean nothing with the engine stopped
+        JB      0FD40h.8, hy_busy       ; the same bits that hold a change of the cut type (hard_refresh)
+        JB      0FD9Ah.15, hy_busy
+        JB      0FD50h.0, hy_busy
+        JB      0FDACh.7, hy_busy
+        JB      0FDACh.8, hy_busy
+        JB      0FDACh.9, hy_busy
+hy_ready:
+        MOV     R4, #0
+        RET
+hy_busy:
+        MOV     R4, #15
+        RET
+
+; 6D 0D from the app, in every switched build. The handler has checked the session and the revision. The engine may run,
+; under the same conditions as the wheel. R4 = 0, or the reason.
+hrt_app_select:
+        PUSH    0FF10h
+        BCLR    0FF10h.11
+        MOV     R4, HRT_MENU
+        JMPR    NZ, has_menu
+        CALLA   UC, ht_ready
+        CMP     R4, #0
+        JMPR    NZ, has_done
+        MOVBZ   R5, REQ_ARG
+        ADD     R5, #0A4FFh
+        CALLA   UC, ht_change
+has_done:
+        POP     0FF10h
+        RETS
+has_menu:
+        MOV     R4, #15                 ; the driver is choosing a slot
+        POP     0FF10h
+        RETS
+        ELSE
         MOV     R4, #1
         RET
+        ENDIF
 
         IFDEF   HRT_BENCH
 ; Isolated fixture only. This entry is absent from both ordinary variants.

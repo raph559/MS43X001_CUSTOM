@@ -72,9 +72,15 @@ hl_new:
         MOV     R4, 146Eh
         MOV     HRT_TIME, R4
 hl_lift:
+        IFDEF   FW07
+        CALLA   UC, ht_ready            ; waits for the pedal, and for a cut or a launch feature to end
+        CMP     R4, #0
+        JMPA    Z, ht_commit
+        ELSE
         MOVBZ   R4, 0E0FFh
         CMP     R4, 146Ah
         JMPA    ULT, ht_commit
+        ENDIF
         JMPA    UC, ht_done
 hl_released:
         MOV     R4, HRT_KEY

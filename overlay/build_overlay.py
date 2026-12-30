@@ -209,6 +209,8 @@ def main():
     if args.xdf and not args.map_switch:
         fail("--xdf requires --version 0.6.5/0.6.1/0.6/0.5 with map-switch enabled (or --version 0.4 --map-switch)")
     if args.bench_select:
+        if args.version in FW07_ON:
+            fail("firmware 0.7 changes slot from MS43 Tuner in every map-switch build; --bench-select is for 0.5 to 0.6.5")
         if args.map_switch != "live":
             fail("--bench-select requires live map switching (--version 0.6.5/0.6.1/0.6/0.5 or --map-switch live)")
         args.map_switch = "bench"

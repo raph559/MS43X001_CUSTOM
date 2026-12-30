@@ -135,6 +135,10 @@ HRT_KEY         EQU     09AC4h
 HRT_SHOW        EQU     09AC8h          ; 10 ms ticks left of the slot display at key-on
 SLOT_FLAG       EQU     08492h          ; EEPROM record 37E, loaded at start-up and written at key-off: always 0
 SLOT_KEPT       EQU     08493h          ; its second byte: A1h, A2h or A3h for slots 1 to 3
+HRT_SELECT      EQU     1               ; 6D 0D changes the slot: in every switched build, or on the older bench ones
+        ENDIF
+        IFDEF   HRT_BENCH
+HRT_SELECT      EQU     1
         ENDIF
         IFDEF   FW07
         DB      "H4SW", 2               ; layout 2: a second bank area behind layout 1's
