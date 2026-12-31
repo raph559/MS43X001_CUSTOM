@@ -142,7 +142,7 @@ tables:
         DW      001Fh, 025FCh, 32, 4 ; 137 ip_tps_sp_pvs_add_low_n__n_dif__
         IFDEF   CAL_DEFAULTS
         DW      001Ch, 01350h, 8, 2 ; 138 pops (V10.5: in the calibration)
-        DW      001Ch, 01358h, 8, 2 ; 139 reserved (V10.5: in the calibration)
+        DW      001Ch, 01358h, 8, 2 ; 139 reserved (V10.5: in the calibration), from 0.7 on what arms launch control
         DW      001Ch, 01360h, 8, 2 ; 140 downshift blip (V10.5: in the calibration)
         DW      001Ch, 01368h, 8, 2 ; 141 downshift blip: gears and tap (V10.5: in the calibration)
         DW      001Ch, 01370h, 8, 2 ; 142 downshift blip: gear ratios (V10.5: in the calibration)

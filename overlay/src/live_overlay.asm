@@ -238,7 +238,7 @@ data_end:
         ENDIF
 pops_defaults:
         DB      000h, 028h, 000h, 046h, 07Dh, 09Eh, 01Eh, 014h
-; 139 reserved.
+; 139 reserved up to 0.6.5. From 0.7 on what arms launch control: the clutch.
 stab_defaults:
         DB      000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
 ; 140 downshift blip: off, braking or tap, 30 km/h, 5,984 rpm, 1.5 s, 30.0 and 5.0 deg TPS, +20.25 deg.

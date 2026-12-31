@@ -5,8 +5,13 @@
 ; the limits: lowest and highest value of each byte, 16 bytes per group from 139; a switch above its highest
 ; reads as 0
 v10_limits:
+        IFDEF   FW07
+        DB      0, 1            ; 139/0 what arms launch control: 0 the clutch, 1 the brake (both of its switches)
+        DB      0, 0
+        ELSE
         DB      0, 0            ; 139/0..7 reserved, every byte 0
         DB      0, 0
+        ENDIF
         DB      0, 0
         DB      0, 0
         DB      0, 0
