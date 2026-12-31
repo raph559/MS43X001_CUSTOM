@@ -395,10 +395,16 @@ word_map136_find:
         MOV R3, [R0+]
         MOV R2, [R0+]
         MOV R4, [R0+]
+        IFDEF PEDAL_TABLES
+        CALLS 0Ah, hrt_word136 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 00168h
 word_map136_flash:
         MOV R4, [R0+]
+        IFDEF PEDAL_TABLES
+        CALLS 0Ah, hrt_word136 & 0FFFFh
+        ENDIF
         POP 0FF10h
         JMPS 0Dh, 00168h
 word_map137:
@@ -431,6 +437,17 @@ word_map137_find:
         MOV [-R0], R5
         MOV R2, #137
         CALLA UC, word_address
+        IFDEF PEDAL_TABLES
+        CMP R4, #01Fh
+        JMPR NZ, word_map137_found      ; a live copy
+word_map137_slot:
+        CALLS 0Ah, hrt_desc137 & 0FFFFh
+        CMP R4, #0
+        JMPR NZ, word_map137_found
+        MOV R3, #025FCh
+        MOV R4, #01Fh
+word_map137_found:
+        ENDIF
         MOV R10, R3
         MOV R12, R4
         MOV R5, [R0+]
@@ -440,6 +457,28 @@ word_map137_find:
         POP 0FF10h
         JMPS 0Dh, 009BCh
 word_map137_flash:
+        IFDEF PEDAL_TABLES
+        CMP R12, #04450h
+        JMPR NZ, word_map137_stock
+        EXTP #10h, #1
+        MOV R4, PEDAL_SLOT
+        SUB R4, #0A501h
+        CMP R4, #1
+        JMPR UGT, word_map137_stock
+        POP 0FF10h                      ; slot 2 or 3: the stock unpacking, then that slot's data
+        MOV R10, [R12]
+        MOV R2, [R12+4]
+        MOV R3, [R12+8]
+        MOV R5, [R12+6]
+        MOV R11, [R12+10]
+        MOV R12, [R12+2]
+        PUSH 0FF10h
+        MOV [-R0], R2
+        MOV [-R0], R3
+        MOV [-R0], R5
+        JMPR UC, word_map137_slot
+word_map137_stock:
+        ENDIF
         MOV R4, [R0+]
         POP 0FF10h
         JMPS 0Dh, 009A6h

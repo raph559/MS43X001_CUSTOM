@@ -71,8 +71,29 @@ v06_desc_resolve:
         CMP     R12, R4
         JMPR    NZ, v06_dr_no
         CALLA   UC, word_address
+        IFDEF   PEDAL_TABLES
+        CMP     R4, #1Dh
+        JMPR    UGE, v06_dr_no          ; its copy is off
+        ENDIF
         RET
 v06_dr_no:
+        IFDEF   PEDAL_TABLES
+; 189 and 190 from flash: the slot the pedal follows, R4 = 0 for slot 1 and for every other descriptor.
+        CMP     R2, #189
+        JMPR    Z, v06_dr_189
+        CMP     R2, #190
+        JMPR    NZ, v06_dr_stock
+        CMP     R12, #0401Eh
+        JMPR    NZ, v06_dr_stock
+        CALLS   0Ah, hrt_desc190 & 0FFFFh
+        RET
+v06_dr_189:
+        CMP     R12, #04122h
+        JMPR    NZ, v06_dr_stock
+        CALLS   0Ah, hrt_desc189 & 0FFFFh
+        RET
+v06_dr_stock:
+        ENDIF
         MOV     R4, #0
         RET
 

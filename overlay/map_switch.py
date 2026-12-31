@@ -165,12 +165,12 @@ def hooks(fw06=False, fw065=False, fw07=False):
         yield site, f"hrt_read_{site:X}", 4
 
 
-def _select(name, addresses, register, load):
+def _select(name, addresses, register, load, state="HRT_SLOT"):
     """Emit a small three-way reader. Invalid slot words always select stock."""
     yield name + ":"
     yield "        PUSH    0FF10h"
     yield "        EXTP    #10h, #1"
-    yield f"        MOV     {register}, HRT_SLOT"
+    yield f"        MOV     {register}, {state}"
     for index in (1, 2):
         yield f"        CMP     {register}, #0A50{index}h"
         yield f"        JMPR    Z, {name}_{index + 1}"
@@ -188,6 +188,15 @@ def _pointer(address):
     yield f"        MOV     R13, #0{page:02X}h"
 
 
+def _descriptor(address):
+    """R4:R3 for the readers that take a descriptor; page 0 keeps slot 1 on the stock one."""
+    if address is None:
+        yield "        MOV     R4, #0"
+    else:
+        yield f"        MOV     R3, #0{address & 0x3FFF:04X}h"
+        yield f"        MOV     R4, #0{address >> 14:02X}h"
+
+
 def _read_byte(instruction, address):
     # For MOVB preserve the unused high byte of the destination register.
     if instruction.startswith("MOVB "):
@@ -200,26 +209,27 @@ def readers(fw06=False, fw065=False, fw07=False):
     active_tables = tables(fw06, fw065, fw07)
     yield "hrt_by_index:"
     for table in active_tables:
-        if table.row in PEDAL:
-            continue
         if table.row is not None:
             yield f"        CMP     R2, #{table.row}"
             yield f"        JMPA    Z, hrt_{table.name}"
     yield "        RETS"
     for table, addresses in layout(fw06, fw065, fw07):
         name = "hrt_" + table.name
-        if table.row in PEDAL:
-            continue
-        if table.row in (127, 129, 183, 185, 202):
+        if table.row in (127, 129, 136, 183, 185, 202):
             # The word stubs can also arrive with a RAM or non-catalogue pointer.
             yield f"hrt_word{table.row}:"
             yield f"        CMP     R12, #0{table.address & 0x3FFF:04X}h"
             yield f"        JMPR    NZ, {name}_other"
             yield f"        CMP     R13, #0{table.address >> 14:02X}h"
-            yield f"        JMPR    Z, {name}"
+            yield f"        JMPR    Z, {name}" + ("_pedal" if table.row == 136 else "")
             yield f"{name}_other:"
             yield "        RETS"
         yield from _select(name, addresses, "R12", _pointer)
+        # The engine reads the four pedal tables of the slot the pedal follows; DS2 loads and the watch use the slot.
+        if table.row == 136:
+            yield from _select(name + "_pedal", addresses, "R12", _pointer, "PEDAL_SLOT")
+        elif table.row in PEDAL:
+            yield from _select(f"hrt_desc{table.row}", (None, *addresses[1:]), "R4", _descriptor, "PEDAL_SLOT")
 
     slots = dict(constants(fw07))
     reads = [(address, instruction, f"{site:X}") for address, instruction, site in

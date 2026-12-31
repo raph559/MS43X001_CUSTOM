@@ -88,4 +88,24 @@ hrt_soft_limits:
         JMPA    UC, hrt_n_max_mt
 hsl_automatic:
         JMPA    UC, hrt_n_max_at
+
+; R2 = a table to load. R4 = 15 for a pedal table while the pedal still follows the slot before, else 0.
+hrt_pedal_load:
+        CMP     R2, #136
+        JMPR    Z, hpl_table
+        CMP     R2, #137
+        JMPR    Z, hpl_table
+        CMP     R2, #189
+        JMPR    Z, hpl_table
+        CMP     R2, #190
+        JMPR    NZ, hpl_ready
+hpl_table:
+        MOV     R4, PEDAL_SLOT
+        CMP     R4, HRT_SLOT
+        JMPR    Z, hpl_ready
+        MOV     R4, #15
+        RETS
+hpl_ready:
+        MOV     R4, #0
+        RETS
         ENDIF

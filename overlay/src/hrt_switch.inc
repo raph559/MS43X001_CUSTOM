@@ -16,6 +16,7 @@ hrt_tick:
 ht_valid:
         IFDEF   FW07
         CALLA   UC, ht_show_tick
+        CALLA   UC, ht_pedal_tick
         ENDIF
         IFDEF   HRT_LIVE
         INCLUDE "hrt_live.inc"
@@ -137,6 +138,24 @@ ht_show_tick:
 hst_done:
         RET
 
+; After a slot change the throttle and torque tables of the pedal stay on the slot before until nothing asks for
+; torque: the stock pedal-released flag (pedal and cruise control) with no traction or gearbox intervention. So a
+; change never moves the throttle under the driver's foot. With the engine stopped they follow at once. Uses R4, R5.
+ht_pedal_tick:
+        MOV     R4, HRT_SLOT
+        CMP     R4, PEDAL_SLOT
+        JMPR    Z, hpt_done
+        MOVBZ   R5, F_STATE
+        CMP     R5, #2
+        JMPR    NZ, hpt_follow
+        JNB     0FD44h.3, hpt_done
+        MOVBZ   R5, 0FB58h
+        JMPR    NZ, hpt_done
+hpt_follow:
+        MOV     PEDAL_SLOT, R4
+hpt_done:
+        RET
+
 ; Start-up: the stock load of the EEPROM record 37E, then the slot. The stock key-off writes the record's two bytes
 ; back every time. They switched on the second-CAN module that 0.4 fenced off, so nothing else uses them. The slot goes
 ; into the second byte; the first stays 0, so an original MS43X001 flashed later finds that flag off.
@@ -161,6 +180,7 @@ hrs_set:
         MOV     R5, R4
         ADD     R5, #0A500h
         MOV     HRT_SLOT, R5
+        MOV     PEDAL_SLOT, R5
         CALLA   UC, ht_keep
         MOV     R4, 1466h
         MOV     HRT_SHOW, R4

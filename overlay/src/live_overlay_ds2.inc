@@ -237,6 +237,11 @@ sub_load:
         MOVBZ   R2, REQ_ARG
         CMP     R2, #(N_TABLES - 1)
         JMPA    UGT, bad_table
+        IFDEF   PEDAL_TABLES
+        CALLS   0Ah, hrt_pedal_load & 0FFFFh ; 15: the pedal still follows the slot before
+        CMP     R4, #0
+        JMPA    NZ, refuse_b1
+        ENDIF
         MOVBZ   R6, REQ_ARG+1
         SHL     R6, #8
         MOVBZ   R4, REQ_ARG+2

@@ -132,11 +132,13 @@ HRT_HOLD        EQU     09AC0h
 HRT_TIME        EQU     09AC2h
 HRT_KEY         EQU     09AC4h
         IFDEF   FW07
+PEDAL_SLOT      EQU     09AC6h          ; the slot the pedal tables follow, A500, A501 or A502
 HRT_SHOW        EQU     09AC8h          ; 10 ms ticks left of the slot display at key-on
 SLOT_FLAG       EQU     08492h          ; EEPROM record 37E, loaded at start-up and written at key-off: always 0
 SLOT_KEPT       EQU     08493h          ; its second byte: A1h, A2h or A3h for slots 1 to 3
 HRT_SELECT      EQU     1               ; 6D 0D changes the slot: in every switched build, or on the older bench ones
 HRT_CUT         EQU     1               ; the cut type follows the slot
+PEDAL_TABLES    EQU     1               ; the pedal tables, IDs 136, 137, 189 and 190, follow PEDAL_SLOT
         ENDIF
         IFDEF   HRT_BENCH
 HRT_SELECT      EQU     1
