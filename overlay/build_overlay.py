@@ -1,12 +1,13 @@
 """Build the live-tuning overlay into a copy of your own MS43X001 bin.
 
-    python -I build_overlay.py YOUR.bin [--version {0.6.5,0.6.1,0.6,0.5,0.4,11,10.5,10.4}] [--map-switch {live,pedal,none}] [--xdf BASE.xdf] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
+    python -I build_overlay.py YOUR.bin [--version {0.7,0.6.5,0.6.1,0.6,0.5,0.4,11,10.5,10.4}] [--map-switch {live,pedal,none}] [--xdf BASE.xdf] [--out OUT.bin] [--asl-dir DIR] [--wsl DISTRO]
 
-Accepts a supported, unpatched 512 KiB MS43X001 image. Firmware 0.6.5 (default)
-includes the 1,264 B live overlay, 4-tier sparse VE zones, 20 additional live
-tables (203 catalogue entries, 28-byte presence bitmap) and three-slot map
-switch (steering-wheel cruise +/- by default, --map-switch pedal, or
---map-switch none for single-slot). Changes only the overlay block, checked
+Accepts a supported 512 KiB MS43X001 image, unpatched or built here before, whose
+settings and slots it then keeps. Firmware 0.7 (default) includes the 1,264 B
+live overlay, 4-tier sparse VE zones, 20 additional live tables (203 catalogue
+entries, 28-byte presence bitmap) and three-slot map switch (steering-wheel
+cruise +/- by default, --map-switch pedal, or --map-switch none for
+single-slot). Changes only the overlay block, checked
 hook sites, checksum words, Fun defaults, relocated CRC-32 tables and (when
 map-switch is enabled) the map-switch code and calibration banks. Other
 calibration bytes must remain unchanged. Writes a separate file and never
@@ -52,7 +53,7 @@ VERSIONS = {
     "0.6.5": (0x040B, 203, 0xC0DF, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061,FW065"]),
     "0.7": (0x050B, 203, 0xC0E0, ["-D", "CAL_DEFAULTS,VE_MAPS,FW04,FW06,FW061,FW065,FW07"]),
 }
-DEFAULT = "0.6.5"
+DEFAULT = "0.7"
 # From 0.4 on, each release keeps what the one before it added.
 FW04_ON = ("0.4", "0.5", "0.6", "0.6.1", "0.6.5", "0.7")  # 1,264 B of live RAM, VE zones, CRC tables in erased flash
 FW05_ON = FW04_ON[1:]                     # the three-slot map switch by default
@@ -228,18 +229,18 @@ def main():
             fail("--map-switch none is not valid on --version 0.5 (use --version 0.4 or 0.6.1)")
         args.map_switch = None
     elif args.map_switch and args.version not in FW04_ON:
-        fail("--map-switch requires --version 0.6.5, 0.6.1, 0.6, 0.5 or 0.4")
+        fail("--map-switch requires firmware 0.4 or later")
     elif args.version in FW05_ON and args.map_switch is None and "--map-switch" not in sys.argv:
         args.map_switch = default_controls(args)
     if args.xdf_out and not args.xdf:
         fail("--xdf-out requires --xdf")
     if args.xdf and not args.map_switch:
-        fail("--xdf requires --version 0.6.5/0.6.1/0.6/0.5 with map-switch enabled (or --version 0.4 --map-switch)")
+        fail("--xdf requires a map-switch build: firmware 0.5 or later, or --version 0.4 --map-switch")
     if args.bench_select:
         if args.version in FW07_ON:
             fail("firmware 0.7 changes slot from MS43 Tuner in every map-switch build; --bench-select is for 0.5 to 0.6.5")
         if args.map_switch != "live":
-            fail("--bench-select requires live map switching (--version 0.6.5/0.6.1/0.6/0.5 or --map-switch live)")
+            fail("--bench-select requires live map switching, on firmware 0.4 to 0.6.5")
         args.map_switch = "bench"
     if args.bench_lc_brake and not (args.bench_select and args.version == "0.6.5"):
         fail("--bench-lc-brake requires --version 0.6.5 and --bench-select")

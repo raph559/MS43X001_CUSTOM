@@ -190,9 +190,10 @@ class SwitchBuildTests(unittest.TestCase):
             "pedal": (1, "9fc20edc0a29479f458801522b51831b6e22810baaee1fda7d5224669d06b12d"),
             "live": (2, "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
         }
-        # Default invocation (no --version, no --map-switch) produces firmware 0.6.5 live.
+        # Default invocation (no --version, no --map-switch) produces firmware 0.7 live.
         for version, minor, entries, magic, identity in (
-                (None, 4, 203, 0xC0DF, "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
+                (None, 5, 203, 0xC0E0, "808c6ec31bf6f252d9768b3432d8ea67c280b0e7647bb226dd2a68a289200244"),
+                ("0.6.5", 4, 203, 0xC0DF, "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
                 ("0.6.1", 3, 202, 0xC0DE, "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
                 ("0.6", 2, 198, 0xC0DD, "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")):
             with self.subTest(version=version):
@@ -250,7 +251,7 @@ class SwitchBuildTests(unittest.TestCase):
 
     def test_requires_fw05_or_fw04_and_free_calibration(self):
         for version in ("10.4", "10.5", "11"):
-            self.assertIn("requires --version 0.6.5", self.build("pedal", version).stderr)
+            self.assertIn("requires firmware 0.4 or later", self.build("pedal", version).stderr)
             self.assertFalse(self.dest.exists())
         for address in (0x71400, 0x71410, 0x71470, 0x7219F):
             data = bytearray(self.original)
@@ -306,6 +307,37 @@ class SwitchBuildTests(unittest.TestCase):
                         for address in (0x4B554, 0x71470):
                             self.assertEqual(image[address:address+8], b"H4SW\x01" + bytes([code]) + b"\xb8\x9a")
                     self.assertTrue(builder.ms43_checksums.check(image))
+
+    def test_firmware_07_builds_every_switch_mode(self):
+        for mode, code, identity in (
+                ("live", 2, "808c6ec31bf6f252d9768b3432d8ea67c280b0e7647bb226dd2a68a289200244"),
+                ("pedal", 1, "aa6cf202ebbfaaf06237b4a22072c93938e8e1bdf741091fcf252a4f9c399a23"),
+                ("none", None, "5c0060a7bf7e4549344beb32ac10b48a3b8f492311393f68f36b8e4ef9580053")):
+            with self.subTest(mode=mode):
+                result = self.build(mode, "0.7")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                image = self.dest.read_bytes()
+                self.assertEqual(builder.identity(image), identity)
+                self.assertEqual(image[0x4B544:0x4B54C], b"LTOV\x0b\x05" + (b"\x54" if code is None else b"\x5c") + b"\xb5")
+                self.assertEqual(image[0x4B550:0x4B554], struct.pack("<HH", 203, 0xC0E0))
+                self.assertTrue(builder.ms43_checksums.check(image))
+                switch = [range(0x71400, 0x72930)] if code else []
+                own = [range(0x71350, 0x71378), range(0x72FFC, 0x73000), range(0x73FE0, 0x73FE2), *switch]
+                self.assertEqual([hex(i) for i in range(0x70000, 0x80000)
+                                  if image[i] != self.original[i] and not any(i in r for r in own)], [])
+                if code is None:
+                    self.assertEqual(image[0x2E5F0:0x2FCE4], self.original[0x2E5F0:0x2FCE4])
+                    self.assertEqual(image[0x71400:0x72930], self.original[0x71400:0x72930])
+                    continue
+                for address in (0x4B554, 0x71470):
+                    self.assertEqual(image[address:address+8], b"H4SW\x02" + bytes([code]) + b"\xb8\x9a")
+                for _, (one, two, three) in map_switch.constants(fw07=True):
+                    self.assertEqual((image[two], image[three]), (image[one],) * 2)
+                for table, (one, two, three) in map_switch.layout(fw07=True):
+                    for at in (two, three):
+                        self.assertEqual(image[at:at+table.size], self.original[one:one+table.size], table.name)
+        refused = self.build(None, "0.7", "--bench-select")
+        self.assertIn("changes slot from MS43 Tuner", refused.stderr)
 
     @unittest.skipUnless(os.getenv("MS43_X001_XDF"), "Set MS43_X001_XDF to the MS4X 512K definition")
     def test_xdf_clones_are_addressed_and_keep_original_axes(self):

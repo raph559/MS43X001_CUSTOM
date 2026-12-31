@@ -13,7 +13,7 @@ import build_overlay as builder
 # Version word, catalogue entries and magic in the header. None is the default build.
 HEADERS = {"0.4": (0x010B, 183, 0xC0DC), "0.5": (0x010B, 183, 0xC0DC),
            "0.6": (0x020B, 198, 0xC0DD), "0.6.1": (0x030B, 202, 0xC0DE),
-           None: (0x040B, 203, 0xC0DF)}
+           "0.6.5": (0x040B, 203, 0xC0DF), None: (0x050B, 203, 0xC0E0)}
 
 
 class BuildTests(unittest.TestCase):
@@ -91,7 +91,8 @@ class BuildTests(unittest.TestCase):
             ("0.4", "74c8bf8694be7c6ae4552a1d483d7fd67fc001f03d88a39a86924ec9bad18597"),
             ("0.5", "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
             ("0.6", "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154"),
-            (None, "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
+            (None, "808c6ec31bf6f252d9768b3432d8ea67c280b0e7647bb226dd2a68a289200244"),
+            ("0.6.5", "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
             ("0.6.1", "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
         ]:
             with self.subTest(version=version):
@@ -107,8 +108,8 @@ class BuildTests(unittest.TestCase):
                 if version != "10.4":
                     allowed.update(range(0x71350, 0x71378))
                     self.assertNotEqual(image[0x71350:0x71378], original[0x71350:0x71378])
-                if version in ("0.5", "0.6", "0.6.1", None):
-                    allowed.update(range(0x71400, 0x721A0))
+                if version in ("0.5", "0.6", "0.6.1", "0.6.5", None):
+                    allowed.update(range(0x71400, 0x721A0 if version else 0x72930))
                 changed = {i for i in range(0x70000, len(image)) if image[i] != original[i]}
                 self.assertFalse(changed - allowed)
                 if version == "11" or version in HEADERS:
@@ -126,11 +127,11 @@ class BuildTests(unittest.TestCase):
                         for t, slots in enumerate((2, 4, 6, 8)):
                             self.assertEqual(struct.unpack_from("<4H", image, base + 8 * (151 + 4 * i + t)),
                                              (31, 0x2E20 + 512 * i, slots * 32 + 16, 4))
-                    if version in ("0.6", "0.6.1", None):
+                    if version in ("0.6", "0.6.1", "0.6.5", None):
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 183), (30, 0x1F74, 12, 4))
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 189), (31, 0x28D4, 288, 4))
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 197), (30, 0x0B23, 8, 0))
-                    if version is None:
+                    if version in ("0.6.5", None):
                         self.assertEqual(struct.unpack_from("<4H", image, base + 8 * 202), (31, 0x1994, 24, 4))
                         self.assertEqual(image[0x44356:0x4435E], original[0x44356:0x4435E])
                         self.assertEqual(image[0x4435E:0x44360], bytes.fromhex("DA0C"))
@@ -138,7 +139,11 @@ class BuildTests(unittest.TestCase):
                         self.assertEqual(image[0x550EC:0x550EE], original[0x550EC:0x550EE])
                         self.assertEqual(image[0x588EE:0x588F2], bytes.fromhex("8A1611C0"))
                         self.assertEqual(image[0x58908:0x5890A], bytes.fromhex("FD15"))
-                        self.assertEqual(image[0x3FD0E:0x3FD12], original[0x3FD0E:0x3FD12])
+                        # Launch control's entry: stock up to 0.6.5, the clutch or the brake as its setting says from 0.7 on.
+                        if version:
+                            self.assertEqual(image[0x3FD0E:0x3FD12], original[0x3FD0E:0x3FD12])
+                        else:
+                            self.assertEqual(image[0x3FD0E:0x3FD10], bytes.fromhex("FA0C"))
                     if version in ("0.6.1", None):
                         # Full-load VANOS setpoints: intake then exhaust, RON98 then E85, 16 bytes each.
                         for row, offset in enumerate((0x235C, 0x2268, 0x2174, 0x2080), 198):
