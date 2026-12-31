@@ -152,7 +152,7 @@ h_revert:
         IFDEF   FW07
         CALLS   0Ah, hrt_app_select & 0FFFFh
         CMP     R4, #0
-        JMPA    NZ, refuse_b1           ; 4 no such change, 7 a live copy is loaded, 14 pedal, 15 busy
+        JMPA    NZ, refuse_b1           ; 4 no such change, 7 a live copy is loaded, 14 pedal, 15 busy, 16 fuel
         ELSE
         CALLS   0Ah, hrt_bench_select & 0FFFFh
         CMP     R4, #0

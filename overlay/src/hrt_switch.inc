@@ -206,6 +206,9 @@ ht_change:
         JMPR    UGT, ht_no_slot
         CMP     R5, HRT_SLOT
         JMPR    Z, ht_no_slot
+        CALLA   UC, ht_fuel
+        CMP     R4, #0
+        JMPR    NZ, ht_fuel_held
         ELSE
         CMP     R5, #0A500h
         JMPR    ULT, ht_refuse
@@ -265,6 +268,53 @@ ht_refuse:
         RET
 ht_no_slot:
         MOV     R4, #4
+        RET
+ht_fuel_held:
+        MOV     R4, #16                 ; the other slot is for another fuel: stop the engine first
+        RET
+
+; R5 = a slot word. R4 = 0 when that slot has the active slot's four fuel substitutes, or when the change is free: with
+; the engine stopped, or with a flex-fuel sensor, which makes the ECU measure the fuel instead (c_conf_ff).
+ht_fuel:
+        MOV     R4, 0E0E4h
+        JMPR    Z, hf_free
+        MOVBZ   R4, 0DF8h
+        JMPR    NZ, hf_free
+        MOV     [-R0], R2
+        MOV     [-R0], R3
+        MOV     R4, HRT_SLOT
+        CALLA   UC, hf_place
+        MOV     R3, R2
+        MOV     R4, R5
+        CALLA   UC, hf_place
+        MOV     R4, [R2+]
+        CMP     R4, [R3+]
+        JMPR    NZ, hf_other
+        MOV     R4, [R2]
+        CMP     R4, [R3]
+        JMPR    NZ, hf_other
+        MOV     R3, [R0+]
+        MOV     R2, [R0+]
+hf_free:
+        MOV     R4, #0
+        RET
+hf_other:
+        MOV     R3, [R0+]
+        MOV     R2, [R0+]
+        MOV     R4, #1
+        RET
+; R4 = a slot word. R2 <- where its fuel substitutes start in page 1Ch.
+hf_place:
+        MOV     R2, #0A10h
+        CMP     R4, #0A501h
+        JMPR    NZ, hf_not_2
+        MOV     R2, #HRT_FUEL_2
+        RET
+hf_not_2:
+        CMP     R4, #0A502h
+        JMPR    NZ, hf_placed
+        MOV     R2, #HRT_FUEL_3
+hf_placed:
         RET
 
 ; What holds a slot change back. R4 = 14 with the pedal at or above the switch threshold; 15 while cruise control holds a

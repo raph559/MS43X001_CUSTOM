@@ -1763,5 +1763,33 @@
   "original": "E6FC471DE6FD1D00",
   "version": "0.7",
   "map_switch": true
+ },
+ {
+  "offset": "0x442D6",
+  "name": "hrt_read_442D6",
+  "original": "F3F8100A",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x442E2",
+  "name": "hrt_read_442E2",
+  "original": "F3FA110A",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x442EE",
+  "name": "hrt_read_442EE",
+  "original": "F3F8120A",
+  "version": "0.7",
+  "map_switch": true
+ },
+ {
+  "offset": "0x442FA",
+  "name": "hrt_read_442FA",
+  "original": "F3F8130A",
+  "version": "0.7",
+  "map_switch": true
  }
 ]

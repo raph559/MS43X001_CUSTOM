@@ -112,6 +112,13 @@ DIRECT = (
     (0x71343, "MOVBZ R12", 0x444DE),
     (0x71345, "MOVBZ R12", 0x444CC),
 )
+# What the ECU uses for the fuel mix without a flex-fuel sensor: injection, ignition, boost and VANOS.
+FUEL = (
+    (0x70A10, "MOVB RL4", 0x442D6),
+    (0x70A11, "MOVB RL5", 0x442E2),
+    (0x70A12, "MOVB RL4", 0x442EE),
+    (0x70A13, "MOVB RL4", 0x442FA),
+)
 
 
 def layout(fw06=False, fw065=False, fw07=False):
@@ -161,7 +168,7 @@ def hooks(fw06=False, fw065=False, fw07=False):
         if table.row is None:
             for site in table.sites:
                 yield site, "hrt_" + table.name, 8
-    for _, _, site in DIRECT:
+    for _, _, site in (*DIRECT, *(FUEL if fw07 else ())):
         yield site, f"hrt_read_{site:X}", 4
 
 
@@ -239,7 +246,7 @@ def readers(fw06=False, fw065=False, fw07=False):
 
     slots = dict(constants(fw07))
     reads = [(address, instruction, f"{site:X}") for address, instruction, site in
-             (*DIRECT, (0x70BFF, "MOVB RL4", 0), (0x70BFF, "MOVBZ R13", 1))]
+             (*DIRECT, *(FUEL if fw07 else ()), (0x70BFF, "MOVB RL4", 0), (0x70BFF, "MOVBZ R13", 1))]
     if fw07:
         reads.append((0x7131E, "MOVB RL4", "cut"))
     for address, instruction, site in reads:
