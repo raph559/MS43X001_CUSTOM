@@ -7,6 +7,9 @@ hk:
         CALLA   UC, pops_tick
         CALLA   UC, guard_tick
         CALLA   UC, blip_tick
+        IFDEF   FW07
+        CALLA   UC, lc_wheel_tick
+        ENDIF
         CALLA   UC, watch_quiet
         CALLA   UC, watch_alias
         EXTP    #3, #1

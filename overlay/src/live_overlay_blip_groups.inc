@@ -7,7 +7,7 @@
 v10_limits:
         IFDEF   FW07
         DB      0, 1            ; 139/0 what arms launch control: 0 the clutch, 1 the brake (both of its switches)
-        DB      0, 0
+        DB      0, 8            ; 139/1 launch rpm per press of + or - on the wheel, 32 rpm units, 0 off
         ELSE
         DB      0, 0            ; 139/0..7 reserved, every byte 0
         DB      0, 0

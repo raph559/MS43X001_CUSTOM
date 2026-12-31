@@ -105,6 +105,9 @@ feature_lc_rpm:
 feature_lc_rpm_read:
         EXTP    R4, #1
         MOVB    RL2, [R3]
+        IFDEF   FW07
+        CALLA   UC, lc_rpm_adjust
+        ENDIF
         MOV     R5, [R0+]
         MOV     R4, [R0+]
         MOV     R3, [R0+]

@@ -17,6 +17,9 @@ ht_valid:
         IFDEF   FW07
         CALLA   UC, ht_show_tick
         CALLA   UC, ht_pedal_tick
+        JNB     0FDF8h.0, ht_menu_free
+        JMPA    UC, ht_clear            ; launch control has the wheel's buttons
+ht_menu_free:
         ENDIF
         IFDEF   HRT_LIVE
         INCLUDE "hrt_live.inc"
@@ -193,6 +196,7 @@ ht_keep:
         MOVB    SLOT_KEPT, RL4
         MOV     R4, #0
         MOVB    SLOT_FLAG, RL4
+        MOVB    LC_OFS, RL4             ; each slot has its own launch rpm
         RET
         ENDIF
 

@@ -113,6 +113,12 @@ REP_LEN         EQU     0F74Eh          ; the reply: 12h at F74D, the length, th
 REP_STATUS      EQU     0F74Fh
 REP_DATA        EQU     0F750h
 
+        IFDEF   FW07
+; Firmware 0.7's launch rpm from the wheel, in the free block behind the map switch's state (041AB8..041AEB).
+LC_OFS          EQU     09ACAh          ; byte: what the wheel added to the launch rpm, signed, 32 rpm units
+LC_KEY          EQU     09ACBh          ; byte: the wheel key one tick ago
+        ENDIF
+
         ORG     0CB544h
 
 header: DB      "LTOV"                  ; the signature the app reads with DS2 command 06 at 0C:B544
@@ -238,7 +244,7 @@ data_end:
         ENDIF
 pops_defaults:
         DB      000h, 028h, 000h, 046h, 07Dh, 09Eh, 01Eh, 014h
-; 139 reserved up to 0.6.5. From 0.7 on what arms launch control: the clutch.
+; 139 reserved up to 0.6.5. From 0.7 on what arms launch control (the clutch) and its rpm step on the wheel (off).
 stab_defaults:
         DB      000h, 000h, 000h, 000h, 000h, 000h, 000h, 000h
 ; 140 downshift blip: off, braking or tap, 30 km/h, 5,984 rpm, 1.5 s, 30.0 and 5.0 deg TPS, +20.25 deg.
