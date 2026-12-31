@@ -27,7 +27,9 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import map_switch  # noqa: E402
 import ms43_checksums  # noqa: E402
+import previous_build  # noqa: E402
 
 SOURCE = os.path.join(HERE, "src", "live_overlay.asm")
 WRITE_LIST = os.path.join(HERE, "write_list.json")
@@ -165,7 +167,6 @@ def hook_sites(version, *, map_switch=None, bench_lc_brake=False):
 def records_for(args, defines):
     if not args.map_switch:
         return list(read_ihex(assemble(args.asl_dir, args.wsl, defines)))
-    import map_switch
     with tempfile.TemporaryDirectory() as work:
         for path in Path(SOURCE).parent.iterdir():
             if path.suffix in (".inc", ".asm"):
@@ -178,6 +179,32 @@ def records_for(args, defines):
             variants += ",BENCH_LC_BRAKE"
         defines = ["-D", defines[1] + ",HRT," + variants]
         return list(read_ihex(assemble(args.asl_dir, args.wsl, defines, str(Path(work) / Path(SOURCE).name))))
+
+
+def default_controls(args):
+    """The steering wheel, or what the bin being updated has: the pedals, or a single slot from 0.6 on."""
+    with open(args.bin, "rb") as file:
+        image = file.read(SIZE)
+    previous = previous_build.detect(image, VERSIONS) if len(image) == SIZE else None
+    if previous is None or previous.version not in FW05_ON:
+        return "live"
+    return previous.mode
+
+
+def unpatched(image, previous):
+    """The original program back in a bin of an earlier version, with its calibration; its banks and settings erased."""
+    switched = previous.mode is not None
+    erased = [BLOCK]
+    if previous.version != "10.4":
+        erased.append((SETTINGS[0], sum(SETTINGS)))
+    if previous.version in FW04_ON:
+        erased.append((CRC_TABLES[0], sum(CRC_TABLES)))
+    if switched:
+        erased += [map_switch.CODE, map_switch.calibration(previous.layout == 2)]
+    sites = hook_sites(previous.version, map_switch=switched, bench_lc_brake=previous.lc_brake)
+    source = previous_build.original(image, sites, erased)
+    ms43_checksums.fix(source)
+    return bytes(source)
 
 
 def main():
@@ -203,7 +230,7 @@ def main():
     elif args.map_switch and args.version not in FW04_ON:
         fail("--map-switch requires --version 0.6.5, 0.6.1, 0.6, 0.5 or 0.4")
     elif args.version in FW05_ON and args.map_switch is None and "--map-switch" not in sys.argv:
-        args.map_switch = "live"
+        args.map_switch = default_controls(args)
     if args.xdf_out and not args.xdf:
         fail("--xdf-out requires --xdf")
     if args.xdf and not args.map_switch:
@@ -220,10 +247,19 @@ def main():
     source = open(args.bin, "rb").read()
     if len(source) != SIZE:
         fail("%s is %d bytes, not a 512 KiB MS43 bin" % (args.bin, len(source)))
+    given, previous = source, previous_build.detect(source, VERSIONS)
+    if previous:
+        source = unpatched(source, previous)
     program = identity(source)
     if program not in SUPPORTED:
         fail("this bin's program is not one this overlay is built for (program identity %s).\n"
-             "It needs an unpatched MS43X001 program." % program)
+             "It needs an MS43X001 program, unpatched or built by an earlier version of this overlay." % identity(given))
+    if previous:
+        if list(VERSIONS).index(previous.version) > list(VERSIONS).index(args.version):
+            fail("this bin already has firmware %s; --version %s would take it back" % (previous.version, args.version))
+        if previous.mode and not args.map_switch:
+            fail("this bin has three slots and a build without map switch would drop slots 2 and 3; "
+                 "choose --map-switch live or pedal")
     expected, count, expected_magic, defines = VERSIONS[args.version]
     fw07 = args.version in FW07_ON
     allowed = list(CALIBRATION_CHECKSUMS)
@@ -239,7 +275,6 @@ def main():
         fail("firmware %s CRC tables need erased bytes at 0x2DD70..0x2E5EF" % args.version)
     suffix = ""
     if args.map_switch:
-        import map_switch
         if args.version in FW05_ON:
             suffix = "" if args.map_switch == "live" else "-" + args.map_switch
         else:
@@ -272,6 +307,9 @@ def main():
         except (ValueError, OSError) as exc:
             fail(str(exc))
     print("program: %s" % SUPPORTED[program])
+    if previous:
+        print("updating firmware %s, keeping its calibration%s" %
+              (previous.version, ", Fun settings and three slots" if previous.mode else " and Fun settings"))
 
     sites = hook_sites(args.version, map_switch=bool(args.map_switch), bench_lc_brake=args.bench_lc_brake)
     records = [(address & 0x7FFFF, bytes(data)) for address, data in records_for(args, defines)]
@@ -326,12 +364,16 @@ def main():
     if crc_end != 0x0C0000 + data_end - 1:
         fail("the program CRC range ends at %06X, not at the overlay's last byte" % crc_end)
 
+    if previous and args.version != "10.4":
+        image[start:start+size] = previous_build.settings(given, previous)
     if args.map_switch:
         if not switch_written or switch_written != set(range(map_switch.CODE[0], max(switch_written) + 1)):
             fail("missing or discontinuous switch code")
         if image[0x4B554:0x4B55C] != map_switch.marker(args.map_switch, fw07) or code_start != 0xB55C:
             fail("missing HRT extension header")
         map_switch.initialise(image, args.map_switch, fw07)
+        if previous and previous.mode:
+            previous_build.copy_slots(image, given, previous, fw07)
         print("HRT %s: %d bytes in 0A, %d bytes free, %d maps and %d constants per slot" %
               (args.map_switch, len(switch_written), map_switch.CODE[1] - max(switch_written) - 1,
                len(map_switch.tables(fw07=fw07)), len(dict(map_switch.constants(fw07)))))
