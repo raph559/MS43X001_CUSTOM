@@ -1,4 +1,4 @@
-"""Generate an H4SW layout 1 XDF using the owner's MS4X 512K definitions."""
+"""Generate an H4SW XDF, layout 1 or 2, using the owner's MS4X 512K definitions."""
 import copy
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -26,7 +26,7 @@ def _category(item, number, keep=False):
     item.insert(2 + index, member)
 
 
-def create(path, mode):
+def create(path, mode, fw07=False):
     try:
         root = ET.fromstring(Path(path).read_bytes())
     except ET.ParseError as exc:
@@ -39,6 +39,7 @@ def create(path, mode):
             or "MS43X001" not in header.findtext("deftitle", "").upper()):
         raise ValueError("use the MS4X MS43X001 512K XDF with base 0x70000")
 
+    banks = map_switch.calibration(fw07)
     addresses = {}
     used_ids = set()
     for node in root:
@@ -53,7 +54,7 @@ def create(path, mode):
             address = 0x70000 + int(data.get("mmedaddress"), 0)
             size = (int(data.get("mmedrowcount", "1")) * int(data.get("mmedcolcount", "1"))
                     * int(data.get("mmedelementsizebits", "8")) + 7) // 8
-            if address < map_switch.CAL[1] and address + size > map_switch.CAL[0]:
+            if address < banks[1] and address + size > banks[0]:
                 raise ValueError(f"XDF already defines storage in the HRT banks at 0x{address:05X}")
             if data is primary:
                 addresses.setdefault(address, []).append((node, size))
@@ -66,9 +67,13 @@ def create(path, mode):
     categories = categories[-4:]
     for number, name in zip(categories, ["Slot 1", "Slot 2", "Slot 3", "Controls"]):
         ET.SubElement(header, "CATEGORY", index=f"0x{number:X}", name=f"HRT - {name}")
-    header.find("deftitle").text += f" + FW04 HRT {mode.title()} (H4SW 1)"
+    header.find("deftitle").text += (f" + Custom 0.7 {mode} switch (H4SW 2)" if fw07 else
+                                     f" + FW04 HRT {mode.title()} (H4SW 1)")
 
-    for record, (address, second, third) in [*map_switch.layout(), *map_switch.constants()]:
+    fun = range(map_switch.FUN[0], sum(map_switch.FUN))
+    for record, (address, second, third) in [*map_switch.layout(fw07=fw07), *map_switch.constants(fw07)]:
+        if address in fun:
+            continue  # the overlay's own settings, which the MS4X definition does not know: MS43 Tuner edits them
         expected = ("XDFTABLE", record.size) if isinstance(record, map_switch.Table) else ("XDFCONSTANT", 1)
         candidates = addresses.get(address, [])
         if len(candidates) != 1 or (candidates[0][0].tag, candidates[0][1]) != expected:
@@ -87,8 +92,11 @@ def create(path, mode):
             root.append(clone)
 
     controls = {0, 2, 4, 6} if mode == "pedal" else {14, 0x6A, 0x6C, 0x6E}
+    settings = {**map_switch.SETTINGS, **(map_switch.SETTINGS07 if fw07 else {})}
+    if fw07:
+        controls |= {0x6A, *map_switch.SETTINGS07}  # the pedal threshold also holds back a change from the app
     for offset in sorted(controls | {8, 10, 12}):
-        default, title = map_switch.SETTINGS[offset]
+        default, title = settings[offset]
         node = ET.SubElement(root, "XDFCONSTANT", uniqueid=next(ids), vislevel="1", flags="0xC")
         ET.SubElement(node, "title").text = "HRT - " + title
         # Firmware compares the upper byte of E0FE. One word count is
@@ -101,7 +109,7 @@ def create(path, mode):
                       mmedelementsizebits="16", mmedmajorstridebits="0", mmedminorstridebits="0")
         ET.SubElement(node, "units").text = title.split("(")[1].rstrip(")")
         ET.SubElement(node, "decimalpl").text = "3" if pedal else "0"
-        ET.SubElement(node, "rangelow").text = "1"
+        ET.SubElement(node, "rangelow").text = "0" if offset in map_switch.SETTINGS07 else "1"
         ET.SubElement(node, "rangehigh").text = "100" if "%" in title else "6000"
         ET.SubElement(node, "datatype").text = "0"
         ET.SubElement(node, "unittype").text = "0"

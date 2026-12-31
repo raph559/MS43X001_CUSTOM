@@ -346,6 +346,37 @@ class SwitchBuildTests(unittest.TestCase):
         self.assertEqual(lift.findtext("units"), "%")
         self.assertNotIn(0x71400, locations)
 
+    @unittest.skipUnless(os.getenv("MS43_X001_XDF"), "Set MS43_X001_XDF to the MS4X 512K definition")
+    def test_xdf_of_layout_2_defines_every_new_item_and_control(self):
+        import xml.etree.ElementTree as ET
+        for mode, controls in (("live", {0x7140E, 0x7146A, 0x7146C, 0x7146E}),
+                               ("pedal", {0x71400, 0x71402, 0x71404, 0x71406, 0x7146A})):
+            root = ET.fromstring(map_switch_xdf.create(os.environ["MS43_X001_XDF"], mode, fw07=True))
+            self.assertTrue(root.find("XDFHEADER").findtext("deftitle").endswith(f"Custom 0.7 {mode} switch (H4SW 2)"))
+            places = {}
+            for node in root:
+                data = node.find("EMBEDDEDDATA") if node.tag == "XDFCONSTANT" else node.find("XDFAXIS[@id='z']/EMBEDDEDDATA")
+                if data is not None and "mmedaddress" in data.attrib:
+                    places.setdefault(int(data.get("mmedaddress"), 0) + 0x70000, []).append(node)
+            items = [(a, t.size) for t, a in map_switch.layout(fw07=True)]
+            items += [(a, 1) for address, a in map_switch.constants(fw07=True) if not 0x71350 <= address < 0x71378]
+            self.assertEqual(len(items), 26 + 36)
+            for (one, two, three), size in items:
+                for slot, at in ((2, two), (3, three)):
+                    node, = places[at]
+                    self.assertEqual(node.findtext("title"), f"Slot {slot} - " + places[one][0].findtext("title"))
+                    data = node.find("EMBEDDEDDATA") if node.tag == "XDFCONSTANT" else node.find("XDFAXIS[@id='z']/EMBEDDEDDATA")
+                    cells = int(data.get("mmedrowcount", "1")) * int(data.get("mmedcolcount", "1"))
+                    self.assertEqual(cells * int(data.get("mmedelementsizebits")) // 8, size)
+            shown = {at for at in places if 0x71400 <= at < 0x71410 or 0x71450 <= at < 0x71470}
+            self.assertEqual(shown, controls | {0x71408, 0x7140A, 0x7140C, 0x71466, 0x71468})
+            keep, = places[0x71468]
+            self.assertEqual((keep.findtext("title"), keep.findtext("rangelow")), ("HRT - Keep the slot after key-off (1 = yes)", "0"))
+            base = [n.get("uniqueid") for n in ET.parse(os.environ["MS43_X001_XDF"]).getroot() if n.get("uniqueid")]
+            added = [n.get("uniqueid") for n in root if n.get("uniqueid")][len(base):]
+            self.assertEqual(len(added), 2 * len(items) + len(shown))
+            self.assertEqual(len({int(i, 0) for i in added} - {int(i, 0) for i in base}), len(added))
+
     def test_bad_definition_or_alias_never_writes_the_bin(self):
         base = self.root / "bad.xdf"
         base.write_text('<XDFFORMAT version="1.80"><XDFHEADER /></XDFFORMAT>')

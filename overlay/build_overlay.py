@@ -303,7 +303,7 @@ def main():
         if dest.suffix.lower() != ".xdf":
             fail("--xdf-out must name an .xdf file")
         try:
-            definition = map_switch_xdf.create(args.xdf, args.map_switch)
+            definition = map_switch_xdf.create(args.xdf, args.map_switch, fw07)
         except (ValueError, OSError) as exc:
             fail(str(exc))
     print("program: %s" % SUPPORTED[program])
