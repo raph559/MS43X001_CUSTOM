@@ -62,6 +62,9 @@ fa_flash:
         IFDEF   CAL_DEFAULTS
         ADD     R3, #1350h
         ADD     R3, R5
+        IFDEF   FUN_SLOTS
+        CALLS   0Ah, hrt_group & 0FFFFh
+        ENDIF
         MOV     R4, #1Ch
         ELSE
         ADD     R3, #3F80h

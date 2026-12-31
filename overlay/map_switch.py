@@ -206,6 +206,12 @@ def _read_byte(instruction, address):
 
 def readers(fw06=False, fw065=False, fw07=False):
     """One definition for ROM pointers, firmware stubs, DS2 load and watch."""
+    if fw07:
+        # The scalar banks of slots 2 and 3 in page 1Ch, for the hand-written code.
+        for slot, (groups, more) in enumerate(zip(BANKS, BANKS07), 2):
+            yield f"HRT_GROUPS_{slot}    EQU     0{groups & 0x3FFF:04X}h"
+            yield f"HRT_FUN_{slot}       EQU     0{more & 0x3FFF:04X}h"
+            yield f"HRT_FUEL_{slot}      EQU     0{(more & 0x3FFF) + FUN[1]:04X}h"
     active_tables = tables(fw06, fw065, fw07)
     yield "hrt_by_index:"
     for table in active_tables:

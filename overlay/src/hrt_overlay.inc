@@ -12,6 +12,33 @@ hrt_current_ok:
         ADD     R4, #1
         RETS
 
+        IFDEF   FW07
+; R3 is the byte offset in page 1Ch of a setting: 132C..1343 launch control, no-lift shift and anti-lag, 1350..1377 pops
+; and the blip. R3 <- the active slot's. 1343 is the read-only neighbour in group 126. R5 scratch.
+hrt_group:
+        EXTP    #10h, #1
+        MOV     R5, HRT_SLOT
+        SUB     R5, #0A501h
+        CMP     R5, #1
+        JMPR    UGT, hg_return
+        CMP     R3, #1343h
+        JMPR    Z, hg_return
+        CMP     R3, #1350h
+        JMPR    UGE, hg_fun
+        ADD     R3, #(HRT_GROUPS_2-132Ch)
+        CMP     R5, #0
+        JMPR    Z, hg_return
+        ADD     R3, #(HRT_GROUPS_3-HRT_GROUPS_2)
+        RETS
+hg_fun:
+        ADD     R3, #(HRT_FUN_2-1350h)
+        CMP     R5, #0
+        JMPR    Z, hg_return
+        ADD     R3, #(HRT_FUN_3-HRT_FUN_2)
+hg_return:
+        RETS
+
+        ELSE
 ; R3 is a 1C:132C..1343 byte offset. R5 scratch. Shared LC and RAL fields
 ; stay in their stock location. 1343 is the read-only neighbour in group 126.
 hrt_group:
@@ -37,14 +64,25 @@ hg_second:
         ADD     R3, #(1410h-132Ch)
 hg_return:
         RETS
+        ENDIF
 
 ; DS2 load: R2 row, R11:R12 source, R14:R13 target. Only group loads
 ; need per-byte selection. Return zero length for those already copied.
 hrt_load:
         CMP     R2, #124
         JMPR    ULT, hld_map
+        IFDEF   FW07
+        CMP     R2, #126
+        JMPR    ULE, hld_group
+        CMP     R2, #138
+        JMPR    ULT, hld_map
+        CMP     R2, #142
+        JMPR    UGT, hld_map
+hld_group:
+        ELSE
         CMP     R2, #126
         JMPR    UGT, hld_map
+        ENDIF
         MOV     [-R0], R3
 hld_byte:
         MOV     R3, R12
