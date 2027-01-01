@@ -35,6 +35,11 @@ no launch control, no-lift shift, anti-lag, pops or blip at that moment.
 **The pedal never moves the throttle by itself.** After a change, the four pedal tables stay on the slot before
 until you release the pedal. The other tables change at once.
 
+**The calibration has to come from the same firmware.** The program finds slots 2 and 3 in the banks its own builder
+made. If you write a calibration on its own from an original MS43X001 or an earlier firmware, those places are erased
+or laid out differently. The ECU checks the marker at `0x71470` at every start: without the right one it runs slot 1,
+keeps the menu closed and refuses slots 2 and 3. Write the complete bin to get them back.
+
 **Each slot can have its own fuel.** Without a flex-fuel sensor the ECU uses four constants for the ethanol share:
 injection (`0x70A10`), ignition, boost and VANOS. In a slot, 0.0 in all four is petrol and 1.0 in all four is E85
 (raw 128 and 160); anything above 1.0 goes past E85 and floods the engine. The ECU then uses its E85 tables too, so
@@ -133,7 +138,8 @@ to the active slot's bank. Earlier clients without `H4SW` support stay restricte
   slot unchanged.
 - From 0.7 on, a refused `6D 0D` answers `B1` and the reason: `04` no such slot or already active, `07` a live copy is
   loaded, `0E` the pedal is at or above the threshold, `0F` busy (a menu, cruise control, a launch feature, pops, a blip or a cut),
-  `10` the other slot is for another fuel and the engine turns.
+  `10` the other slot is for another fuel and the engine turns, `12` the calibration does not carry this firmware's slot
+  banks.
 - From 0.7 on, loading entry 136, 137, 189 or 190 answers `B1 0F` while the pedal still follows the slot before. Release
   the pedal and send it again.
 

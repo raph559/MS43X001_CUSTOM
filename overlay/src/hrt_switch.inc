@@ -17,6 +17,8 @@ ht_valid:
         IFDEF   FW07
         CALLA   UC, ht_show_tick
         CALLA   UC, ht_pedal_tick
+        CALLA   UC, ht_banks
+        JMPA    NZ, ht_clear            ; slot 1 only, and no menu
         JNB     0FDF8h.0, ht_menu_free
         JMPA    UC, ht_clear            ; launch control has the wheel's buttons
 ht_menu_free:
@@ -165,6 +167,8 @@ hpt_done:
 ; A key cycle without a reset comes here with the slot still in RAM, which is newer than the record.
 hrt_restore:
         CALLS   0Bh, 0F5F0h
+        CALLA   UC, ht_banks
+        JMPR    NZ, hrs_no_banks
         MOV     R4, HRT_SLOT
         SUB     R4, #0A500h
         CMP     R4, #2
@@ -182,13 +186,35 @@ hrs_first:
 hrs_set:
         MOV     R5, R4
         ADD     R5, #0A500h
-        MOV     HRT_SLOT, R5
-        MOV     PEDAL_SLOT, R5
-        CALLA   UC, ht_keep
+        CALLA   UC, hrs_store
         MOV     R4, 1466h
         MOV     HRT_SHOW, R4
         RETS
+hrs_no_banks:
+        MOV     R5, #0A500h
+        CALLA   UC, hrs_store
+        MOV     R4, #0                  ; the display's time and rpm are not there either
+        MOV     HRT_SHOW, R4
+        RETS
 
+; Z = 1 when the calibration has the banks of slots 2 and 3 where this firmware reads them: the builder's stamp, H4SW and
+; layout 2, at 0x71470. A calibration written on its own, of the original MS43X001 or of an earlier version, has erased
+; flash there: no usable pedal, fuel or limit. Uses R4.
+ht_banks:
+        MOV     R4, 1470h
+        CMP     R4, #3448h
+        JMPR    NZ, hbk_done
+        MOV     R4, 1472h
+        CMP     R4, #5753h
+        JMPR    NZ, hbk_done
+        MOVB    RL4, 1474h
+        CMPB    RL4, #2
+hbk_done:
+        RET
+
+hrs_store:
+        MOV     HRT_SLOT, R5
+        MOV     PEDAL_SLOT, R5
 ; R5 = a slot word: into the record for the next key-off. Uses R4.
 ht_keep:
         MOV     R4, R5
@@ -321,9 +347,15 @@ hf_not_2:
 hf_placed:
         RET
 
-; What holds a slot change back. R4 = 14 with the pedal at or above the switch threshold; 15 while cruise control holds a
-; speed, launch control, no-lift shift, anti-lag, a pops window or a blip is active, or the limiter cuts; else 0.
+; What holds a slot change back. R4 = 18 when the calibration has no slot banks; 14 with the pedal at or above the switch
+; threshold; 15 while cruise control holds a speed, launch control, no-lift shift, anti-lag, a pops window or a blip is
+; active, or the limiter cuts; else 0.
 ht_ready:
+        CALLA   UC, ht_banks
+        JMPR    Z, hy_banks
+        MOV     R4, #18
+        RET
+hy_banks:
         MOVBZ   R4, 0E0FFh
         CMP     R4, 146Ah
         JMPR    ULT, hy_pedal_up
