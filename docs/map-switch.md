@@ -52,10 +52,11 @@ because the tank holds only one. With a working flex-fuel sensor the ECU measure
 the sensor has failed the ECU goes back to the four constants, and so does this rule.
 
 **Launch control can arm on the brake.** Group 139, byte 0, chooses the contact: 0 is the clutch, as before; 1 is the
-brake, and both brake switches must agree. It also works on an ECU coded for an automatic gearbox, where MS43X001
-ignored the launch rpm. While launch control holds the engine, each press of `+` or `−` on the wheel moves its rpm by
-byte 1 of the same group, in steps of 32 rpm; 0 turns this off. The rpm stays between 1,280 rpm and the soft limit
-of the lowest gear, and returns to the slot's own value at key-off or when the slot changes.
+brake, and both brake switches must agree. With the brake it also works on an ECU coded for an automatic gearbox, where
+MS43X001 never started launch control. With the clutch as contact an automatic stays as it was. No-lift shift never runs
+on an automatic. While launch control holds the engine, each press of `+` or `−` on the wheel moves its rpm by byte 1 of
+the same group, in steps of 32 rpm; 0 turns this off. The rpm stays between 1,280 rpm and the soft limit of the lowest
+gear, and returns to the slot's own value at key-off or when the slot changes.
 
 **An earlier build updates.** Give the builder a bin it made before, from V10.4 on. It puts the original program back,
 checks it, builds 0.7 and keeps the calibration, the Fun settings, the switch settings and the three slots. What the

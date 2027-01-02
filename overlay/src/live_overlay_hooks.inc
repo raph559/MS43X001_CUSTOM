@@ -471,6 +471,8 @@
         CALLS   0Ch, v07_start & 0FFFFh
         ORG     0D8C4Ah                 ; the soft limits of an automatic gearbox, for the live limiter too
         CALLS   0Ch, hard_gears & 0FFFFh
+        ORG     0BFCCCh
+        JMPS    0Ch, lc_dispatch & 0FFFFh
         ORG     0BFD0Eh
         JMPS    0Ch, lc_entry & 0FFFFh
         ORG     0D8C2Eh

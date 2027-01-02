@@ -10,11 +10,31 @@ v07_start:
         JMPS    0Bh, 0F5F0h
         ENDIF
 
-; What arms launch control (0B:FD0E, JNB FD2E.6), after the stock code has checked its mode, the standstill and before it
-; checks the pedal. Group 139 byte 0: 0 the clutch, as stock; 1 the brake, for an automatic or a DCT. Both brake switches
-; must agree, so one stuck switch never arms it. Once armed, the stock exits apply: the speed and the pedal. The clutch bit
-; itself is left alone for no-lift shift and the other tasks.
-lc_entry:
+; Which launch features run (0B:FCCC, JB FDF8.0). On an ECU coded for an automatic gearbox the stock code only runs rolling
+; anti-lag. Launch control now runs there as well when its slot arms it with the brake, and until it lets go. No-lift shift
+; still does not: the clutch bit it reads is the P/N switch there.
+lc_dispatch:
+        JB      0FD9Ch.0, ld_automatic
+        JB      0FDF8h.0, ld_launch
+        JMPS    0Bh, 0FCD0h
+ld_launch:
+        JMPS    0Bh, 0FCDCh
+ld_automatic:
+        JB      0FDF8h.0, ld_hold
+        JB      0FDF8h.2, ld_rolling
+        CALLA   UC, lc_contact
+        CMP     R4, #0
+        JMPR    Z, ld_rolling
+ld_hold:
+        CALLS   0Bh, 0FCF2h
+        JB      0FDF8h.0, ld_done
+ld_rolling:
+        JMPS    0Bh, 0FCECh
+ld_done:
+        RETS
+
+; R4 <- group 139 byte 0 of the active slot: 0 the clutch, as stock; 1 the brake, for an automatic or a DCT.
+lc_contact:
         MOV     [-R0], R2
         MOV     [-R0], R3
         MOV     R2, #139
@@ -22,6 +42,13 @@ lc_entry:
         CALLA   UC, v10_setting
         MOV     R3, [R0+]
         MOV     R2, [R0+]
+        RET
+
+; What arms launch control (0B:FD0E, JNB FD2E.6), after the stock code has checked its mode, the standstill and before it
+; checks the pedal. Both brake switches must agree, so one stuck switch never arms it. Once armed, the stock exits apply:
+; the speed and the pedal. The clutch bit itself is left alone for no-lift shift and the other tasks.
+lc_entry:
+        CALLA   UC, lc_contact
         CMP     R4, #0
         JMPR    NZ, lc_brake
         JNB     0FD2Eh.6, lc_refused

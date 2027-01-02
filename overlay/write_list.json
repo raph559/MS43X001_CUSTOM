@@ -1793,6 +1793,12 @@
   "map_switch": true
  },
  {
+  "offset": "0x3FCCC",
+  "name": "launch features on an automatic",
+  "original": "8A7C0600",
+  "version": "0.7"
+ },
+ {
   "offset": "0x3FD0E",
   "name": "what arms launch control",
   "original": "9A171860",
