@@ -1423,6 +1423,13 @@
   "map_switch": true
  },
  {
+  "offset": "0x55834",
+  "name": "hrt_eml",
+  "original": "F7F8C7EF",
+  "version": "0.4",
+  "map_switch": true
+ },
+ {
   "offset": "0x55498",
   "name": "hrt_tacho",
   "original": "F2FCE4E0",

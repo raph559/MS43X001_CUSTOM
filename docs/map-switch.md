@@ -139,3 +139,9 @@ the original patcher distribution. This repository supplies no XDF or ECU image.
 The firmware integration, XDF generator, emulator switch tests and isolated 8 KiB bench validation
 were contributed by [@IvanFogel](https://github.com/IvanFogel). The integration follows the project's
 [GPL-3.0-only license](../LICENSE).
+
+## EML shift light
+
+Each slot has an on/off flag and an rpm threshold (defaults: off, 6000) in the generated XDF, stored as
+word pairs at file `0x71450..0x7145B`. At and above the threshold the EML lamp blinks (80 ms on, 80 ms off).
+The hook at file `0x55834` only ever adds the EML bit to CAN 545h, so a real EML warning stays lit.

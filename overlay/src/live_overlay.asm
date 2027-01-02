@@ -233,6 +233,7 @@ data_end:
         ORG     0AE5F0h
         INCLUDE "hrt_switch.inc"
         INCLUDE "hrt_overlay.inc"
+        INCLUDE "hrt_shift.inc"
         INCLUDE "hrt_readers.inc"       ; generated in temporary build directory
         ENDIF
         ENDIF

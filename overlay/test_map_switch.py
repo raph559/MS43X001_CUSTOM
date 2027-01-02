@@ -50,8 +50,8 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(image[three], image[one])
 
     def test_firmware_05_adds_the_listed_hooks_while_earlier_versions_stay_unchanged(self):
-        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 290), ("0.6", 303),
-                               ("0.6.1", 307)):
+        for version, count in (("10.4", 216), ("10.5", 216), ("11", 219), ("0.4", 269), ("0.5", 291), ("0.6", 304),
+                               ("0.6.1", 308)):
             self.assertEqual(len(builder.hook_sites(version)), count)
         self.assertEqual(len(builder.hook_sites("0.6", map_switch=False)), 284)
         self.assertEqual(len(builder.hook_sites("0.6.1", map_switch=False)), 288)
@@ -60,7 +60,7 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(combined.keys(), builder.hook_sites("0.4", map_switch=True).keys())
         additions = combined.keys() - ordinary.keys()
         hooks = list(map_switch.hooks())
-        self.assertEqual(len(additions), 21)
+        self.assertEqual(len(additions), 22)
         self.assertCountEqual(additions, [site for site, _, _ in hooks])
         for site, name, size in hooks:
             self.assertEqual(combined[site]["name"], name)
@@ -76,7 +76,7 @@ class LayoutTests(unittest.TestCase):
             fw06_single = builder.hook_sites(version, map_switch=False)
             fw06_combined = builder.hook_sites(version, map_switch=True)
             fw06_additions = fw06_combined.keys() - fw06_single.keys()
-            self.assertEqual(len(fw06_additions), 19)
+            self.assertEqual(len(fw06_additions), 20)
             self.assertCountEqual(fw06_additions, [site for site, _, _ in fw06_hooks])
             for table in map_switch.tables(fw06=True):
                 if table.row is not None:

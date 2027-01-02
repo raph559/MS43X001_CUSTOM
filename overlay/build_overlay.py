@@ -63,6 +63,7 @@ ALLOWED_WARNING = "page might not be addressable"
 # which leaves out the boot block, the free block's end and the whole calibration.
 SUPPORTED = {
     "32141e6358bfbfa0cc58bf6bbab72516f04ea769afbbba67e572923e3bb10d35": "MS43X001 (Oct 2025 release, M54B25)",
+    "bc1c964957b4ab6e31f475de8738dcdd31f2007b42f28f8476e214e829a922ae": "MS43X001 (M54B22, owner-reported)",
 }
 
 
