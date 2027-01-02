@@ -36,7 +36,8 @@ launch control, no-lift shift, anti-lag, pops or blip at that moment, and an eng
 slot you ask for, in the gear in use. Without that last one the engine would be cut the moment the slot changes.
 
 **The pedal never moves the throttle by itself.** After a change, the four pedal tables stay on the slot before
-until you release the pedal. The other tables change at once.
+until you release the pedal and neither traction control nor the gearbox asks for torque. The other tables change at
+once.
 
 **The calibration has to come from the same firmware.** The program finds slots 2 and 3 in the banks its own builder
 made. If you write a calibration on its own from an original MS43X001 or an earlier firmware, those places are erased

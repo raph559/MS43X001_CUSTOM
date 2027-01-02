@@ -154,6 +154,11 @@ ht_pedal_tick:
         CMP     R5, #2
         JMPR    NZ, hpt_follow
         JNB     0FD44h.3, hpt_done
+        MOVBZ   R5, 08023h              ; the stock torque arbitration: 2 traction control asks for more, 5 the gearbox
+        CMP     R5, #2
+        JMPR    Z, hpt_done
+        CMP     R5, #5
+        JMPR    Z, hpt_done
         MOVBZ   R5, 0FB58h
         JMPR    NZ, hpt_done
 hpt_follow:
