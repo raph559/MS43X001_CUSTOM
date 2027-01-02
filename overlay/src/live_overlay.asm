@@ -142,6 +142,8 @@ PEDAL_SLOT      EQU     09AC6h          ; the slot the pedal tables follow, A500
 HRT_SHOW        EQU     09AC8h          ; 10 ms ticks left of the slot display at key-on
 SLOT_FLAG       EQU     08492h          ; EEPROM record 37E, loaded at start-up and written at key-off: always 0
 SLOT_KEPT       EQU     08493h          ; its second byte: A1h, A2h or A3h for slots 1 to 3
+SLOT_COPY       EQU     0E7F8h          ; the slot word again, in XRAM behind the start-up memory test (E000..E7D7)
+SLOT_CHECK      EQU     0E7FAh          ; its complement; the stock code names neither word
 HRT_SELECT      EQU     1               ; 6D 0D changes the slot: in every switched build, or on the older bench ones
 HRT_CUT         EQU     1               ; the cut type follows the slot
 PEDAL_TABLES    EQU     1               ; the pedal tables, IDs 136, 137, 189 and 190, follow PEDAL_SLOT

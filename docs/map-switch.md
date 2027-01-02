@@ -25,8 +25,10 @@ In numbers, 0.5 to 0.6.5 copy 18 tables and 24 one-byte constants per slot. Firm
 
 **The slot is kept.** The ECU starts again in the slot you left. At key-on, with the engine stopped, the
 tachometer shows it for 1.5 seconds: 1,000, 2,000 or 3,000 rpm. The slot goes into an EEPROM record that the ECU
-already writes at every key-off. Two settings in the generated XDF change this: the length of the display (0 turns
-it off) and whether the slot is kept at all.
+already writes at every key-off, about 11 seconds after the key. Until then a checked copy in the processor's own RAM
+brings the slot back if the ECU resets. Only losing power before that write loses a change: the ECU then starts in the
+slot of the last key-off. Two settings in the generated XDF change this: the length of the display (0 turns it off) and
+whether the slot is kept after key-off.
 
 **The app can change slot**, with either kind of controls and with the engine running. The ECU accepts the change
 under the same conditions as the wheel: pedal under 23 %, no cut under way, cruise control not holding a speed, and
@@ -123,6 +125,7 @@ the selected flash bank while the catalogue keeps its canonical addresses. Live 
 | File `0x4B554` and `0x71470` | Eight bytes each. ASCII `H4SW`, layout `01` (`02` from 0.7 on), mode `01` (pedal), `02` (live) or `82` (bench), followed by `B8 9A`. |
 | RAM `0x41AB8..0x41AC5` (to `0x41ACB` in 0.7) | 14 or 20 bytes outside the live pools. The first little-endian word is `A500`, `A501` or `A502` for slots 1, 2 or 3. Invalid state falls back to slot 1. The word at `0x41AC6` names the slot the pedal tables follow. |
 | EEPROM record `0x37E` (0.7) | The kept slot, `A1`, `A2` or `A3`, in its second byte. The first byte stays 0. |
+| RAM `0xE7F8` and `0xE7FA` (0.7) | The slot word and its complement, behind the range the start-up memory test clears. Used after a reset when they agree. |
 
 On Firmware `0.5`, the `LTOV` wire protocol is 11.1 (`C0DC` magic); on Firmware `0.6`, it is 11.2 (`C0DD` magic,
 28-byte presence bitmap); on Firmware `0.6.1`, it is 11.3 (`C0DE` magic, the same bitmap). Firmware `0.6.5` uses 11.4 (`C0DF`, 203 entries) and firmware `0.7` uses 11.5 (`C0E0`, the same 203 entries). In every build the

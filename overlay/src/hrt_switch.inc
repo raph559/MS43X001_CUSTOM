@@ -164,7 +164,7 @@ hpt_done:
 ; Start-up: the stock load of the EEPROM record 37E, then the slot. The stock key-off writes the record's two bytes
 ; back every time. They switched on the second-CAN module that 0.4 fenced off, so nothing else uses them. The slot goes
 ; into the second byte; the first stays 0, so an original MS43X001 flashed later finds that flag off.
-; A key cycle without a reset comes here with the slot still in RAM, which is newer than the record.
+; Newer than the record: the slot itself after a key cycle without a reset, and its checked copy after a reset.
 hrt_restore:
         CALLS   0Bh, 0F5F0h
         CALLA   UC, ht_banks
@@ -173,6 +173,14 @@ hrt_restore:
         SUB     R4, #0A500h
         CMP     R4, #2
         JMPR    ULE, hrs_set
+        MOV     R4, SLOT_CHECK
+        CPL     R4
+        CMP     R4, SLOT_COPY
+        JMPR    NZ, hrs_record
+        SUB     R4, #0A500h
+        CMP     R4, #2
+        JMPR    ULE, hrs_set
+hrs_record:
         MOV     R4, 1468h
         JMPR    Z, hrs_set              ; not kept: R4 = 0, slot 1
         MOVBZ   R4, SLOT_FLAG
@@ -215,8 +223,12 @@ hbk_done:
 hrs_store:
         MOV     HRT_SLOT, R5
         MOV     PEDAL_SLOT, R5
-; R5 = a slot word: into the record for the next key-off. Uses R4.
+; R5 = a slot word: into the record for the next key-off, and into the copy that outlives a reset before it. Uses R4.
 ht_keep:
+        MOV     SLOT_COPY, R5
+        MOV     R4, R5
+        CPL     R4
+        MOV     SLOT_CHECK, R4
         MOV     R4, R5
         SUB     R4, #(0A500h-0A1h)
         MOVB    SLOT_KEPT, RL4
