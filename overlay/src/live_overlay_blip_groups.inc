@@ -3,7 +3,7 @@
 ; feature_address maps a byte within an 8-byte span. Their flashed defaults follow pops' at 0C:FF88.
 
 ; the limits: lowest and highest value of each byte, 16 bytes per group from 139; a switch above its highest
-; reads as 0
+; reads as 0, and so does every byte of 139
 v10_limits:
         IFDEF   FW07
         DB      0, 1            ; 139/0 what arms launch control: 0 the clutch, 1 the brake (both of its switches)
@@ -79,10 +79,15 @@ vs_low_ok:
         CMPB    RL4, RH6
         JMPR    ULE, vs_done
         MOVB    RL4, RH6
+        IFDEF   FW07
+        CMP     R2, #139
+        JMPR    Z, vs_off               ; erased flash leaves launch control as stock: the clutch, no wheel
+        ENDIF
         CMP     R2, #140
         JMPR    NZ, vs_done
         CMP     R3, #0
         JMPR    NZ, vs_done
+vs_off:
         MOVB    RL4, #0                 ; a switch above its highest reads as off
 vs_done:
         MOVBZ   R4, RL4
