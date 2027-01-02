@@ -321,12 +321,14 @@ ht_fuel_held:
         RET
 
 ; R5 = a slot word. R4 = 0 when that slot has the active slot's four fuel substitutes, or when the change is free: with
-; the engine stopped, or with a flex-fuel sensor, which makes the ECU measure the fuel instead (c_conf_ff).
+; the engine stopped, or with a flex-fuel sensor fitted (c_conf_ff) and not failed (FDFA.2), as the stock code uses them.
 ht_fuel:
         MOV     R4, 0E0E4h
         JMPR    Z, hf_free
         MOVBZ   R4, 0DF8h
-        JMPR    NZ, hf_free
+        JMPR    Z, hf_compare
+        JNB     0FDFAh.2, hf_free
+hf_compare:
         MOV     [-R0], R2
         MOV     [-R0], R3
         MOV     R4, HRT_SLOT

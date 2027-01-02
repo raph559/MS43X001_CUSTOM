@@ -91,7 +91,7 @@ class BuildTests(unittest.TestCase):
             ("0.4", "74c8bf8694be7c6ae4552a1d483d7fd67fc001f03d88a39a86924ec9bad18597"),
             ("0.5", "fe9bbc52e8b612406ae4d3b17b8adc47ae25302232c7e098d7776b422620ad26"),
             ("0.6", "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154"),
-            (None, "bba6b3cb5272ef969f0fa36c756a574cb34be8b92ad2598f83e099fd0d9d8627"),
+            (None, "16fbb43aeab299de542beb6819e788935b22bc5330671cb1bde3858ebef34869"),
             ("0.6.5", "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
             ("0.6.1", "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
         ]:

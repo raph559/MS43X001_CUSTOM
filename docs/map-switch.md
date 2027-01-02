@@ -48,7 +48,8 @@ keeps the menu closed and refuses slots 2 and 3. Write the complete bin to get t
 injection (`0x70A10`), ignition, boost and VANOS. In a slot, 0.0 in all four is petrol and 1.0 in all four is E85
 (raw 128 and 160); anything above 1.0 goes past E85 and floods the engine. The ECU then uses its E85 tables too, so
 check them before the first start. A change between two slots with different fuels is refused while the engine turns,
-because the tank holds only one. With a flex-fuel sensor the ECU measures the fuel, so nothing is refused.
+because the tank holds only one. With a working flex-fuel sensor the ECU measures the fuel, so nothing is refused. When
+the sensor has failed the ECU goes back to the four constants, and so does this rule.
 
 **Launch control can arm on the brake.** Group 139, byte 0, chooses the contact: 0 is the clutch, as before; 1 is the
 brake, and both brake switches must agree. It also works on an ECU coded for an automatic gearbox, where MS43X001
