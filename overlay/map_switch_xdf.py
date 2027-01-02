@@ -107,5 +107,27 @@ def create(path, mode):
         ET.SubElement(node, "unittype").text = "0"
         ET.SubElement(node, "DALINK", index="0")
         ET.SubElement(ET.SubElement(node, "MATH", equation="0.46875*X" if pedal else "X"), "VAR", id="X")
+    for slot, address in enumerate(map_switch.SHIFT_LIGHT):
+        for tag, offset, bits, title in (("XDFFLAG", 0, "8", "EML shift light on"),
+                                         ("XDFCONSTANT", 2, "16", "EML shift light rpm")):
+            node = ET.SubElement(root, tag, uniqueid=next(ids), vislevel="1", flags="0xC")
+            ET.SubElement(node, "title").text = f"Slot {slot + 1} - {title}"
+            ET.SubElement(node, "description").text = (
+                ("Checked = on. Default off." if tag == "XDFFLAG" else "Blinks at and above this speed. Default 6000."))
+            _category(node, categories[slot])
+            data = ET.SubElement(node, "EMBEDDEDDATA", mmedaddress=f"0x{address + offset - 0x70000:X}",
+                                 mmedelementsizebits=bits, mmedmajorstridebits="0", mmedminorstridebits="0")
+            if tag == "XDFFLAG":
+                ET.SubElement(node, "mask").text = "0x01"
+                continue
+            data.set("mmedtypeflags", "0x02")
+            ET.SubElement(node, "units").text = "rpm"
+            ET.SubElement(node, "decimalpl").text = "0"
+            ET.SubElement(node, "rangelow").text = "1000"
+            ET.SubElement(node, "rangehigh").text = "7000"
+            ET.SubElement(node, "datatype").text = "0"
+            ET.SubElement(node, "unittype").text = "0"
+            ET.SubElement(node, "DALINK", index="0")
+            ET.SubElement(ET.SubElement(node, "MATH", equation="X"), "VAR", id="X")
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="utf-8").replace(b"\r", b"&#13;") + b"\n"

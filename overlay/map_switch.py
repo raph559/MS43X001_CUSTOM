@@ -28,6 +28,10 @@ SETTINGS = {
     0x6E: (500, "Steering menu timeout (ticks)"),
 }
 
+# EML shift light, one (on/off, rpm) word pair per slot, in the unused gap after the slot 3 bank.
+SHIFT_LIGHT = (0x71450, 0x71454, 0x71458)
+SHIFT_DEFAULTS = (0, 6000)  # off, rpm
+
 
 class Table(NamedTuple):
     name: str
@@ -103,6 +107,8 @@ def marker(mode):
 def initialise(image, mode):
     for offset, (value, _) in SETTINGS.items():
         struct.pack_into("<H", image, CAL[0] + offset, value)
+    for address in SHIFT_LIGHT:
+        struct.pack_into("<2H", image, address, *SHIFT_DEFAULTS)
     image[STAMP:STAMP + 8] = marker(mode)
     for address in BANKS:
         image[address:address + 24] = image[GROUPS:GROUPS + 24]
@@ -116,6 +122,7 @@ def hooks(fw06=False):
     """Only add a pointer hook where the live overlay does not own the reader."""
     yield 0x55474, "hrt_tick", 4
     yield 0x55498, "hrt_tacho", 4
+    yield 0x55834, "hrt_eml", 4
     for table in tables(fw06):
         if table.row is None:
             for site in table.sites:
