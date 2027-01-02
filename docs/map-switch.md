@@ -31,8 +31,9 @@ slot of the last key-off. Two settings in the generated XDF change this: the len
 whether the slot is kept after key-off.
 
 **The app can change slot**, with either kind of controls and with the engine running. The ECU accepts the change
-under the same conditions as the wheel: pedal under 23 %, no cut under way, cruise control not holding a speed, and
-no launch control, no-lift shift, anti-lag, pops or blip at that moment.
+under the same conditions as the wheel: pedal under 23 %, no cut under way, cruise control not holding a speed, no
+launch control, no-lift shift, anti-lag, pops or blip at that moment, and an engine speed below the rev limits of the
+slot you ask for, in the gear in use. Without that last one the engine would be cut the moment the slot changes.
 
 **The pedal never moves the throttle by itself.** After a change, the four pedal tables stay on the slot before
 until you release the pedal. The other tables change at once.
@@ -94,7 +95,7 @@ The engine speed used by the control logic stays unchanged. A timeout cancels th
 | Mode | Open | Preview and confirm |
 |---|---|---|
 | `pedal` | Stationary, engine stopped. Hold the brake for 5 seconds and release. | Press and release the accelerator once per step. Press the brake again to confirm. The menu times out after 30 seconds. |
-| `live` | With cruise off, hold `+` for 2 seconds and release. | Tap `+` or `−` to step in either direction. Hold `+` for 1 second to confirm. The change waits for pedal position below the configured threshold and, from 0.7 on, for a cut or a launch feature to end. Cruise or a 5-second timeout cancels it. |
+| `live` | With cruise off, hold `+` for 2 seconds and release. | Tap `+` or `−` to step in either direction. Hold `+` for 1 second to confirm. The change waits for pedal position below the configured threshold and, from 0.7 on, for a cut or a launch feature to end and for the rpm to be below the new slot's limit. Cruise or a 5-second timeout cancels it. |
 | `live --bench-select` | Same wheel logic, plus a diagnostic selector for fixtures without buttons. | Requires an idle menu, zero RPM, no engine sync, stationary inputs and an empty overlay. |
 
 From 0.7 on the menu stays closed while launch control holds the engine, since the buttons then set its rpm.
@@ -141,8 +142,8 @@ to the active slot's bank. Earlier clients without `H4SW` support stay restricte
   slot unchanged.
 - From 0.7 on, a refused `6D 0D` answers `B1` and the reason: `04` no such slot or already active, `07` a live copy is
   loaded, `0E` the pedal is at or above the threshold, `0F` busy (a menu, cruise control, a launch feature, pops, a blip or a cut),
-  `10` the other slot is for another fuel and the engine turns, `12` the calibration does not carry this firmware's slot
-  banks.
+  `10` the other slot is for another fuel and the engine turns, `11` the engine is at or above an rpm limit of the other
+  slot, `12` the calibration does not carry this firmware's slot banks.
 - From 0.7 on, loading entry 136, 137, 189 or 190 answers `B1 0F` while the pedal still follows the slot before. Release
   the pedal and send it again.
 

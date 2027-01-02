@@ -80,6 +80,7 @@ TABLES07 = (
     Table("n_max_mt", 0x75D47, 6, (0x58C80,), None),
 )
 PEDAL = (136, 137, 189, 190)
+LIMITS = {"n_max_at": "SOFT_AT", "n_max_max_at": "HARD_AT", "n_max_max_mt": "HARD_MT", "n_max_mt": "SOFT_MT"}
 
 # Firmware 0.6 adds live overlay rows for two idle curves that 0.5 hooked before the call.
 FW06_ROWS = {"dri_n_sp_is": 183, "dri_acin_n_sp_is": 185}
@@ -219,6 +220,11 @@ def readers(fw06=False, fw065=False, fw07=False):
             yield f"HRT_GROUPS_{slot}    EQU     0{groups & 0x3FFF:04X}h"
             yield f"HRT_FUN_{slot}       EQU     0{more & 0x3FFF:04X}h"
             yield f"HRT_FUEL_{slot}      EQU     0{(more & 0x3FFF) + FUN[1]:04X}h"
+        # The rpm limits of slot 1 (page 1Dh) and slot 2 (page 1Ch); slot 3's follow slot 2's.
+        for table, addresses in layout(fw07=True):
+            if table.name in LIMITS:
+                for slot, address in enumerate(addresses[:2], 1):
+                    yield f"{LIMITS[table.name]}_{slot}       EQU     0{address & 0x3FFF:04X}h"
     active_tables = tables(fw06, fw065, fw07)
     yield "hrt_by_index:"
     for table in active_tables:

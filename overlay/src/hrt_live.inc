@@ -73,7 +73,8 @@ hl_new:
         MOV     HRT_TIME, R4
 hl_lift:
         IFDEF   FW07
-        CALLA   UC, ht_ready            ; waits for the pedal, and for a cut or a launch feature to end
+        MOV     R5, HRT_PENDING
+        CALLA   UC, ht_ready            ; waits for the pedal, for the rpm, and for a cut or a launch feature to end
         CMP     R4, #0
         JMPA    Z, ht_commit
         ELSE

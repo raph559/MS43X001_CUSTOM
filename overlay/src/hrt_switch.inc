@@ -359,9 +359,9 @@ hf_not_2:
 hf_placed:
         RET
 
-; What holds a slot change back. R4 = 18 when the calibration has no slot banks; 14 with the pedal at or above the switch
-; threshold; 15 while cruise control holds a speed, launch control, no-lift shift, anti-lag, a pops window or a blip is
-; active, or the limiter cuts; else 0.
+; What holds the change to slot word R5 back. R4 = 18 when the calibration has no slot banks; 14 with the pedal at or above
+; the switch threshold; 15 while cruise control holds a speed, launch control, no-lift shift, anti-lag, a pops window or a
+; blip is active, or the limiter cuts; 17 with the engine at or above an rpm limit of that slot; else 0.
 ht_ready:
         CALLA   UC, ht_banks
         JMPR    Z, hy_banks
@@ -387,11 +387,58 @@ hy_pedal_up:
         JB      0FDACh.7, hy_busy
         JB      0FDACh.8, hy_busy
         JB      0FDACh.9, hy_busy
+        CALLA   UC, ht_limit
+        CMPB    RL4, 0807Fh
+        JMPR    ULE, hy_rpm
 hy_ready:
         MOV     R4, #0
         RET
 hy_busy:
         MOV     R4, #15
+        RET
+hy_rpm:
+        MOV     R4, #17                 ; the other slot would cut the engine at once
+        RET
+
+; R5 = a slot word. RL4 = the lower of that slot's soft and hard rpm limits in the gear the stock limiter uses, 32 rpm
+; units. Slot 3's tables are 6 bytes behind slot 2's.
+ht_limit:
+        MOV     [-R0], R3
+        MOVBZ   R3, 081ACh
+        CMP     R3, #5
+        JMPR    ULE, hlm_gear
+        MOV     R3, #5
+hlm_gear:
+        CMP     R5, #0A501h
+        JMPR    Z, hlm_bank
+        CMP     R5, #0A502h
+        JMPR    Z, hlm_third
+        JB      0FD9Ch.0, hlm_automatic
+        EXTP    #1Dh, #2
+        MOVB    RL4, [R3+SOFT_MT_1]
+        MOVB    RH4, [R3+HARD_MT_1]
+        JMPR    UC, hlm_lower
+hlm_automatic:
+        EXTP    #1Dh, #2
+        MOVB    RL4, [R3+SOFT_AT_1]
+        MOVB    RH4, [R3+HARD_AT_1]
+        JMPR    UC, hlm_lower
+hlm_third:
+        ADD     R3, #6
+hlm_bank:
+        JB      0FD9Ch.0, hlm_bank_automatic
+        MOVB    RL4, [R3+SOFT_MT_2]
+        MOVB    RH4, [R3+HARD_MT_2]
+        JMPR    UC, hlm_lower
+hlm_bank_automatic:
+        MOVB    RL4, [R3+SOFT_AT_2]
+        MOVB    RH4, [R3+HARD_AT_2]
+hlm_lower:
+        CMPB    RL4, RH4
+        JMPR    ULE, hlm_done
+        MOVB    RL4, RH4
+hlm_done:
+        MOV     R3, [R0+]
         RET
 
 ; 6D 0D from the app, in every switched build. The handler has checked the session and the revision. The engine may run,
@@ -401,11 +448,11 @@ hrt_app_select:
         BCLR    0FF10h.11
         MOV     R4, HRT_MENU
         JMPR    NZ, has_menu
+        MOVBZ   R5, REQ_ARG
+        ADD     R5, #0A4FFh
         CALLA   UC, ht_ready
         CMP     R4, #0
         JMPR    NZ, has_done
-        MOVBZ   R5, REQ_ARG
-        ADD     R5, #0A4FFh
         CALLA   UC, ht_change
 has_done:
         POP     0FF10h
