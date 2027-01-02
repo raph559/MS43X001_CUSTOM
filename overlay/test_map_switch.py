@@ -192,7 +192,7 @@ class SwitchBuildTests(unittest.TestCase):
         }
         # Default invocation (no --version, no --map-switch) produces firmware 0.7 live.
         for version, minor, entries, magic, identity in (
-                (None, 5, 203, 0xC0E0, "fe532f2b69318b17c719b97089356cbc7d8441efed13c6f117748a2910955c85"),
+                (None, 5, 203, 0xC0E0, "ca59a0a987e9a71a6b625435107d2f76b51250ecfbebd5571ed433d3a4c8d20b"),
                 ("0.6.5", 4, 203, 0xC0DF, "f5906582fba9deb62334576c18d4efecedd0f5e76f929be9539f0632cb76b4e9"),
                 ("0.6.1", 3, 202, 0xC0DE, "776aa1ee3e2fd2b5bc2ef63fc8ab469ac128c4a218427262003780005d3a5f99"),
                 ("0.6", 2, 198, 0xC0DD, "a930cfe11f23ff2a9aa285ae47fec691197628ecd6be187a152efa311944e154")):
@@ -310,9 +310,9 @@ class SwitchBuildTests(unittest.TestCase):
 
     def test_firmware_07_builds_every_switch_mode(self):
         for mode, code, identity in (
-                ("live", 2, "fe532f2b69318b17c719b97089356cbc7d8441efed13c6f117748a2910955c85"),
-                ("pedal", 1, "e715fc449add496af1bb52778edf4dede426117abe47aa18ee6816c41a120163"),
-                ("none", None, "a77cad013b470f4e89787140026b4698d3c1d4bec61ee67e6aeb006570ecef23")):
+                ("live", 2, "ca59a0a987e9a71a6b625435107d2f76b51250ecfbebd5571ed433d3a4c8d20b"),
+                ("pedal", 1, "c47c4c440f6c8c7e8f1657b48e916658d3e69acfecaf119ac92136eaab28cd51"),
+                ("none", None, "ca3db3e813c53d3ec335ca59f41edbd3c40157f8847a9a1430d917c126b0d960")):
             with self.subTest(mode=mode):
                 result = self.build(mode, "0.7")
                 self.assertEqual(result.returncode, 0, result.stderr)

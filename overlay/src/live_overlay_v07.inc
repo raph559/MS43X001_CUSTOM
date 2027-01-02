@@ -73,9 +73,13 @@ lc_auto_rolling:
 
 ; Every 10 ms from housekeeping, which saves R3 and R4. While launch control holds the engine, each press of + or - on the
 ; wheel moves its rpm by group 139 byte 1. A key already down when it engages does not count. The offset lasts until the
-; key goes off or the slot changes.
+; engine stops or the slot changes.
 LC_MOST         EQU     62              ; 1,984 rpm each way
 lc_wheel_tick:
+        MOV     R3, 0E0E4h
+        JMPR    NZ, lw_turning
+        MOVB    LC_OFS, RL3
+lw_turning:
         MOVBZ   R3, 080B6h              ; the decoded key: 2 or 4 plus, 3 or 6 minus (just pressed or held), 0 or 7 none
         CMP     R3, #4
         JMPR    NZ, lw_plus_read
